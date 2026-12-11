@@ -1,0 +1,1014 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sistema Dropi</title>
+<meta name="claude:search" content="Sistema completo para dropshippers de Dropi con pago contra entrega, en formato de sitio con barra lateral y panel. Panel conectado al MCP con efectividad, stock y pedidos pendientes; calculadora de efectividad mínima; radar de stock y proveedores; semáforo de clientes en riesgo de devolución o cancelación; y rutina semanal. Para principiantes y avanzados.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: barra lateral oscura con módulos y nivel; contenido con cabecera, cinta de cuatro indicadores, números compartidos y el módulo activo; en celular la barra pasa arriba y los módulos se deslizan. */
+
+/* Layout: encabezado, panel con los números del producto, tres pestañas (stock y proveedores, clientes en riesgo, rutina semanal) y al final qué es real y qué falta verificar. */
+:root{
+  --side:#0e1b27; --side-fg:#dbe5ee; --side-mut:#8196a8; --side-line:#1f3243;
+  --bg:#f2f5f8; --surface:#ffffff; --fg:#13202c; --muted:#566879; --line:#d8e1e9;
+  --accent:#e0480f; --accent-soft:#fde7dc; --on-accent:#ffffff;
+  --good:#2b8a3e; --bad:#c92a2a; --warn:#a96a00; --good-soft:#e3f3e6; --bad-soft:#fbe4e4; --warn-soft:#fbf0d9; --track:#e4ebf1;
+  --f-head:'Space Grotesk','Helvetica Neue',Arial,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1620; --surface:#15212d; --fg:#e8eef4; --muted:#93a4b4; --line:#243445;
+  --accent:#ff7d3f; --accent-soft:#3a2519; --on-accent:#1a0f08;
+  --good:#6fcf7f; --bad:#ff7b7b; --warn:#e8b04a; --good-soft:#1d3322; --bad-soft:#3b1f1f; --warn-soft:#3a2f17; --track:#1d2b3a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1620; --surface:#15212d; --fg:#e8eef4; --muted:#93a4b4; --line:#243445;
+  --accent:#ff7d3f; --accent-soft:#3a2519; --on-accent:#1a0f08;
+  --good:#6fcf7f; --bad:#ff7b7b; --warn:#e8b04a; --good-soft:#1d3322; --bad-soft:#3b1f1f; --warn-soft:#3a2f17; --track:#1d2b3a; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;margin:0;
+  padding:0}
+
+h1,h2,h3{font-family:var(--f-head);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:20px;font-weight:700}
+h3{font-size:15px;font-weight:700}
+p{margin:0}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.lead{color:var(--muted);font-size:16px;max-width:68ch}
+header{display:flex;flex-direction:column;gap:12px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.legend{font-size:12.5px;color:var(--muted)}
+.sub{color:var(--muted);max-width:68ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.row5{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label{font-size:12.5px;font-weight:600}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px}
+.inp span{color:var(--muted);font-size:14px;padding-right:6px}
+.inp input,.inp select{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:inherit;font-size:15px;font-variant-numeric:tabular-nums;padding:9px 0;outline:0}
+.inp select{padding:9px 0}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:12.5px;font-weight:600;border:0;background:transparent;color:var(--muted);padding:7px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tab{font:inherit;font-size:14px;font-weight:600;background:transparent;color:var(--muted);border:0;border-bottom:2px solid transparent;padding:10px 14px;cursor:pointer;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.pane{display:flex;flex-direction:column;gap:16px;min-width:0}
+.hint{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:13.5px}
+body.adv .beg{display:none} body:not(.adv) .advo{display:none!important}
+
+.state{border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line)}
+.state.g{background:var(--good-soft);border-color:var(--good)} .state.y{background:var(--warn-soft);border-color:var(--warn)} .state.r{background:var(--bad-soft);border-color:var(--bad)}
+.state .big{font-family:var(--f-head);font-size:clamp(19px,3.2vw,24px);font-weight:700;line-height:1.2}
+.state.g .big{color:var(--good)} .state.y .big{color:var(--warn)} .state.r .big{color:var(--bad)}
+.state p{font-size:14px}
+.gauge{height:14px;background:var(--track);border-radius:3px;position:relative}
+.gauge .f{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--good)}
+.gauge .m{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--fg);opacity:.7}
+.gl{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+td input{width:100%;min-width:70px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;padding:6px 8px;text-align:right}
+td input.nm{text-align:left;min-width:120px}
+.ok{color:var(--good);font-weight:600} .no{color:var(--bad);font-weight:600}
+tr.best td{background:var(--good-soft)}
+
+.rules{display:flex;flex-direction:column;gap:8px}
+.rule{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.rule input[type=checkbox]{margin-top:4px;width:16px;height:16px;accent-color:var(--accent)}
+.rule b{font-size:14px;display:block}
+.rule span.ev{font-size:12.5px;color:var(--muted)}
+.rule .w{font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;color:var(--muted)}
+.rule select{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);padding:4px 6px;margin-top:4px;max-width:100%}
+.reasons{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+.prompt{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+button.cta{font:inherit;font-size:13px;font-weight:600;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:9px 14px;cursor:pointer;align-self:flex-start}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.box{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:8px;min-width:0}
+.box ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:14px}
+.box ul b{color:var(--fg);font-weight:600}
+footer{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+
+[hidden]{display:none!important}
+/* de la calculadora */
+.calc{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}}
+.field small{font-size:12px;color:var(--muted);font-weight:400}
+.rng{display:flex;flex-direction:column;gap:8px}
+.rng-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rng-top b{font-family:var(--f-head);font-size:26px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12px;font-weight:500;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.ex{font-size:12px;color:var(--muted)}
+.verdict{border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.verdict.ok{background:var(--good-soft);border:1px solid var(--good)}
+.verdict.no{background:var(--bad-soft);border:1px solid var(--bad)}
+.verdict .big{font-family:var(--f-head);font-size:clamp(20px,3.4vw,26px);font-weight:700;line-height:1.2;text-wrap:balance}
+.verdict.ok .big{color:var(--good)} .verdict.no .big{color:var(--bad)}
+.verdict p{font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.num{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.num .v{font-family:var(--f-head);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.num .l{font-size:12.5px;color:var(--muted)}
+.num.key .v{color:var(--accent)}
+.chartbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 14px 8px}
+.chartbox h3{margin-bottom:4px}
+svg{display:block;width:100%;height:auto}
+.tx{fill:var(--muted);font-size:11px;font-family:var(--f-body)}
+.tx.b{fill:var(--fg);font-weight:600}
+.grid{stroke:var(--line);stroke-width:1}
+.zero{stroke:var(--fg);stroke-width:1.2;opacity:.6}
+.line{stroke:var(--accent);stroke-width:2.5;fill:none}
+.be{stroke:var(--fg);stroke-width:1.5;stroke-dasharray:4 3;opacity:.7}
+.dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.check{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.check li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.check input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px}
+.check b{display:block;font-size:14px}
+.check span{color:var(--muted);font-size:13.5px}
+.sec{display:flex;flex-direction:column;gap:14px;min-width:0}
+/* del panel conectado */
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button.cta[disabled]{opacity:.6;cursor:progress}
+.status{font-size:13px;color:var(--muted)}
+.msg{border-radius:12px;padding:12px 14px;border:1px solid var(--line);background:var(--surface);font-size:14px;margin-top:8px}
+.msg.bad{background:var(--bad-soft);border-color:var(--bad)} .msg.warn{background:var(--warn-soft);border-color:var(--warn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-family:var(--f-head);font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.kpi.g b{color:var(--good)} .kpi.r b{color:var(--bad)} .kpi.y b{color:var(--warn)}
+.br{display:grid;grid-template-columns:minmax(90px,130px) 1fr auto;gap:10px;align-items:center;font-size:13.5px}
+.br .t{height:12px;background:var(--track);border-radius:3px;position:relative}
+.br .t i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.br .t u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--fg);opacity:.7}
+.br small{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.w{white-space:normal;text-align:left}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+.pill.g{background:var(--good-soft);color:var(--good)} .pill.y{background:var(--warn-soft);color:var(--warn)} .pill.r{background:var(--bad-soft);color:var(--bad)} .pill.n{background:var(--track);color:var(--muted)}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.mods .box b{font-size:14px}
+.mods .box span{font-size:13px;color:var(--muted)}
+
+/* shell tipo sitio: barra lateral oscura, contenido con cinta de indicadores */
+.app{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:var(--side-fg);position:sticky;top:0;height:100vh;overflow-y:auto;padding:26px 16px 22px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:34px;height:34px;flex:none}
+.brand b{font-family:var(--f-head);font-size:19px;letter-spacing:-.01em;display:block;line-height:1.1}
+.brand span{font-size:12px;color:var(--side-mut)}
+.navlab{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--side-mut);font-weight:600}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav-i{font:inherit;text-align:left;border:0;background:transparent;color:var(--side-fg);border-radius:10px;padding:10px 12px;cursor:pointer;display:grid;grid-template-columns:10px 1fr;gap:2px 12px;align-items:center}
+.nav-i i{width:8px;height:8px;border-radius:50%;background:var(--side-line);grid-row:1/3}
+.nav-i b{font-size:14px;font-weight:600}
+.nav-i small{font-size:12px;color:var(--side-mut);line-height:1.35}
+.nav-i:hover{background:rgba(255,255,255,.05)}
+.nav-i[aria-selected="true"]{background:rgba(255,255,255,.1)}
+.nav-i[aria-selected="true"] i{background:var(--accent)}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px;font-size:12.5px;color:var(--side-mut)}
+.side .seg{background:transparent;border-color:var(--side-line)}
+.side .seg button{color:var(--side-mut)}
+.side .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.content{padding:28px max(16px,env(safe-area-inset-right,0px)) 56px 32px;display:flex;flex-direction:column;gap:22px;min-width:0;max-width:1120px;width:100%}
+.hero{display:flex;flex-direction:column;gap:12px}
+.hero h1{max-width:20ch}
+.hero .cta2{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+button.ghost{font:inherit;font-size:14px;font-weight:600;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:11px 16px;cursor:pointer}
+button.ghost:hover{border-color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .l{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tile .v{font-family:var(--f-head);font-size:30px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12.5px;color:var(--muted)}
+.tile.k .v{color:var(--accent)}
+.pagebar{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line);padding-top:20px}
+.pagebar h2{font-size:24px}
+.pagebar p{color:var(--muted);font-size:14px;max-width:70ch}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.why .box b{font-family:var(--f-head);font-size:16px}
+.why .num2{font-family:var(--f-head);font-size:28px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.pane{gap:18px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start;min-width:0}
+.step .n{grid-row:1/3;font-family:var(--f-head);font-weight:700;font-size:20px;color:var(--on-accent);background:var(--accent);width:32px;height:32px;border-radius:50%;display:grid;place-items:center}
+.step b{font-size:14.5px}
+.step span{font-size:13.5px;color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+dl.gl{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:8px 16px;margin:12px 0 0;font-size:14px}
+dl.gl dt{font-weight:600} dl.gl dd{margin:0;color:var(--muted)}
+@media (max-width:600px){dl.gl{grid-template-columns:1fr;gap:2px}dl.gl dd{margin-bottom:8px}}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;overflow:visible;padding:14px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));gap:12px}
+  .nav{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:4px}
+  .nav-i{flex:none;grid-template-columns:8px auto;padding:8px 12px;white-space:nowrap}
+  .nav-i small{display:none}
+  .nav-i i{grid-row:auto}
+  .navlab,.side-foot .note{display:none}
+  .side-foot{flex-direction:row;align-items:center;margin-top:0}
+  .content{padding:20px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+}
+
+</style></head><body>
+
+<div class="app">
+<aside class="side" aria-label="Navegación">
+  <div class="brand">
+    <svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="var(--accent)"/><rect x="7" y="18" width="5" height="9" rx="1.5" fill="var(--on-accent)"/><rect x="14.5" y="12" width="5" height="15" rx="1.5" fill="var(--on-accent)"/><rect x="22" y="7" width="5" height="20" rx="1.5" fill="var(--on-accent)"/></svg>
+    <div><b>Sistema Dropi</b><span>Para dropshippers contra entrega</span></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+    <span class="navlab">Módulos</span>
+    <nav class="nav" role="tablist" aria-label="Módulos">
+      <button class="nav-i" role="tab" id="nt0" aria-selected="true" aria-controls="pp"><i></i><b>Panel en vivo</b><small>Tu cuenta con el MCP</small></button>
+      <button class="nav-i" role="tab" id="nt1" aria-selected="false" aria-controls="pc"><i></i><b>Calculadora</b><small>Efectividad mínima</small></button>
+      <button class="nav-i" role="tab" id="nt2" aria-selected="false" aria-controls="p1"><i></i><b>Stock y proveedores</b><small>Días y alternativas</small></button>
+      <button class="nav-i" role="tab" id="nt3" aria-selected="false" aria-controls="p2"><i></i><b>Clientes en riesgo</b><small>Semáforo por pedido</small></button>
+      <button class="nav-i" role="tab" id="nt4" aria-selected="false" aria-controls="p3"><i></i><b>Rutina del lunes</b><small>Resumen semanal</small></button>
+    </nav>
+  </div>
+  <div class="side-foot">
+    <div class="seg" role="group" aria-label="Nivel"><button type="button" id="lv-b" aria-pressed="true">Principiante</button><button type="button" id="lv-a" aria-pressed="false">Avanzado</button></div>
+    <span class="note">Solo lectura. No crea ni cambia pedidos y no muestra datos de compradores.</span>
+    <span class="note">Hackatón by Dropi · 2026</span>
+  </div>
+</aside>
+
+<div class="content">
+<header class="hero">
+  <span class="eyebrow">Hecho con Claude y el MCP de Dropi</span>
+  <h1>Tu operación contra entrega, bajo control</h1>
+  <p class="lead">Si vendes por Dropi con pago contra entrega, aquí sabes si tu producto te deja plata, si se te va a acabar y qué pedidos conviene confirmar antes de enviar. Sirve para quien empieza y para quien ya vende mucho.</p>
+  <div class="cta2">
+    <button class="cta" id="h-go" type="button">Conectar mi cuenta y actualizar</button>
+    <button class="ghost" id="h-calc" type="button">Probar la calculadora</button>
+  </div>
+</header>
+
+<section class="steps" aria-label="Cómo empezar">
+  <div class="step"><span class="n">1</span><b>Escribe los números de tu producto</b><span>Precio de venta, costo, envío y publicidad. Abajo hay un ejemplo para que veas cómo funciona.</span></div>
+  <div class="step"><span class="n">2</span><b>Mira el resultado</b><span>Los cuatro cuadros te dicen cuántos pedidos de cada 100 deben llegar para no perder y cuántos días te dura el stock.</span></div>
+  <div class="step"><span class="n">3</span><b>Conecta tu cuenta de Dropi</b><span>Es opcional. Con la conexión, el panel trae tus pedidos reales y te marca cuáles confirmar.</span></div>
+</section>
+
+<section class="tiles" aria-label="Indicadores">
+  <div class="tile k"><span class="l">Para no perder plata<span class="tag" data-ej>Ejemplo</span></span><span class="v" id="tk1">–</span><span class="s">de cada 100 pedidos deben llegar. Es tu efectividad mínima.</span></div>
+  <div class="tile"><span class="l">Días de stock<span class="tag" data-ej>Ejemplo</span></span><span class="v" id="tk2">–</span><span class="s">que te dura el producto con el stock y las ventas por día de la pestaña Stock</span></div>
+  <div class="tile"><span class="l">Tus entregas reales</span><span class="v" id="tk3">–</span><span class="s" id="tk3s">conecta tu cuenta para verla</span></div>
+  <div class="tile"><span class="l">Pedidos por confirmar</span><span class="v" id="tk4">–</span><span class="s" id="tk4s">conecta tu cuenta para verlos</span></div>
+</section>
+
+<section class="panel" aria-label="Números del producto">
+  <h3>Paso 1 · Los números de tu producto</h3>
+  <div class="row5">
+    <div class="field"><label for="P">Precio de venta</label><div class="inp"><span>$</span><input id="P" type="number" inputmode="numeric" min="0" step="1000" value="65000"></div></div>
+    <div class="field"><label for="C">Costo con tu proveedor actual</label><div class="inp"><span>$</span><input id="C" type="number" inputmode="numeric" min="0" step="1000" value="30000"></div></div>
+    <div class="field"><label for="F">Flete del envío</label><div class="inp"><span>$</span><input id="F" type="number" inputmode="numeric" min="0" step="500" value="15000"></div></div>
+    <div class="field"><label for="D">Flete extra si lo devuelven (ida y regreso)</label><div class="inp"><span>$</span><input id="D" type="number" inputmode="numeric" min="0" step="500" value="15000"></div></div>
+    <div class="field"><label for="A">Publicidad por pedido vendido</label><div class="inp"><span>$</span><input id="A" type="number" inputmode="numeric" min="0" step="500" value="6000"></div></div>
+  </div>
+  <p class="legend">Son valores de ejemplo, no tus datos. Cámbialos por los de tu producto: lo que cobras al cliente, lo que te cobra el proveedor, lo que cuesta enviar, lo extra que pagas si regresa y lo que gastas en publicidad por cada pedido.</p>
+</section>
+
+
+
+<div class="pagebar"><h2 id="pt">Panel en vivo</h2><p id="pd"></p></div>
+
+<section class="pane" id="pp" role="tabpanel" aria-labelledby="nt0">
+  <p class="sub">Pulsa el botón y acepta el permiso para que el panel lea tu cuenta de Dropi. Solo lee: no crea, cancela ni cambia pedidos y no muestra nombres, teléfonos ni direcciones. Si todavía no tienes el conector de Dropi en Claude, usa las otras pestañas: funcionan sin conexión.</p>
+  <div>
+    <div class="bar">
+      <button class="cta" id="go" type="button">Conectar y actualizar</button>
+      <span class="status" id="status" aria-live="polite">Aún no has cargado datos.</span>
+    </div>
+    <div id="alerts"></div>
+  </div>
+<section class="sec" id="ps1" hidden>
+  <h2>1. Cuánto entregas</h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="split">
+    <div class="box"><h3>Por transportadora</h3><div id="bycar"></div></div>
+    <div class="box"><h3>Por rango de precio</h3><div id="byband"></div></div>
+  </div>
+  <p class="sub" id="note1"></p>
+</section>
+
+<section class="sec" id="ps2" hidden>
+  <h2>2. Qué producto se te acaba</h2>
+  <p class="sub">Tomo los productos que más vendiste en los últimos 30 días, miro su stock en Dropi y calculo cuántos días te quedan. Si te alcanza para menos de lo que tarda la reposición más 3 días, busco el mismo nombre en otros proveedores.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Producto</th><th>Pedidos por día</th><th>Stock</th><th>Días de stock</th><th>Costo</th><th>Estado</th></tr></thead>
+    <tbody id="stk"></tbody>
+  </table></div>
+  <div id="alts"></div>
+</section>
+
+<section class="sec" id="ps3" hidden>
+  <h2>3. Pedidos pendientes por confirmar</h2>
+  <p class="sub" id="note3"></p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Pedido</th><th>Valor</th><th>Semáforo</th><th>Por qué</th></tr></thead>
+    <tbody id="pen"></tbody>
+  </table></div>
+</section>
+
+
+</section>
+
+<section class="pane" id="pc" role="tabpanel" aria-labelledby="nt1" hidden>
+<section class="calc" aria-label="Calculadora">
+  <div class="panel">
+    <h3>Los números de tu producto</h3>
+    <div class="field"><label for="p">Precio de venta al cliente</label>
+      <div class="inp"><span>$</span><input id="p" type="number" inputmode="numeric" min="0" step="1000" value="65000"></div></div>
+    <div class="field"><label for="c">Precio del proveedor</label>
+      <div class="inp"><span>$</span><input id="c" type="number" inputmode="numeric" min="0" step="1000" value="30000"></div></div>
+    <div class="field"><label for="f">Flete del envío</label>
+      <div class="inp"><span>$</span><input id="f" type="number" inputmode="numeric" min="0" step="500" value="15000"></div></div>
+    <div class="field"><label for="d">Flete extra si lo devuelven <small>(revísalo en tu Dropi)</small></label>
+      <div class="inp"><span>$</span><input id="d" type="number" inputmode="numeric" min="0" step="500" value="15000"></div></div>
+    <div class="field"><label for="a">Publicidad por pedido despachado</label>
+      <div class="inp"><span>$</span><input id="a" type="number" inputmode="numeric" min="0" step="500" value="6000"></div></div>
+    <p class="ex">Los valores iniciales son un ejemplo. Cámbialos por los de tu producto.</p>
+    <div class="rng">
+      <div class="rng-top"><label for="e" style="font-size:13px;font-weight:600">Efectividad que esperas</label><b id="eout">80 %</b></div>
+      <input id="e" type="range" min="50" max="100" step="1" value="80">
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+    <div class="verdict ok" id="verdict" aria-live="polite"><div class="big" id="vbig"></div><p id="vsub"></p></div>
+    <div class="nums">
+      <div class="num key"><div class="v" id="n-min">–</div><div class="l">Efectividad mínima para no perder</div></div>
+      <div class="num"><div class="v" id="n-win">–</div><div class="l">Ganas por cada pedido entregado</div></div>
+      <div class="num"><div class="v" id="n-loss">–</div><div class="l">Pierdes por cada pedido devuelto</div></div>
+      <div class="num"><div class="v" id="n-100">–</div><div class="l">Resultado por cada 100 pedidos</div></div>
+    </div>
+    <div class="chartbox">
+      <h3>Resultado por cada 100 pedidos según tu efectividad</h3>
+      <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Gráfica de resultado por cada 100 pedidos"></svg>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Qué efectividad tuve yo</h2>
+  <p class="sub">Estos son los resultados de mi cuenta real de Dropi (110 pedidos, abril de 2025 a diciembre de 2026, leídos con el MCP). Revisé el producto y el estado de los 89 pedidos cerrados. Toca un valor para probarlo en la calculadora. Es una sola cuenta y una muestra pequeña, úsalo como referencia, no como promesa.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Grupo de pedidos</th><th>Cerrados</th><th>Efectividad</th><th>Muestra</th><th></th></tr></thead>
+    <tbody id="bench"></tbody>
+  </table></div>
+  <p class="legend">Efectividad = entregados ÷ (entregados + devoluciones + rechazados). No cuenta los cancelados.</p>
+</section>
+
+<section class="sec">
+  <h2>Mide tu efectividad real con el MCP</h2>
+  <p class="sub">La calculadora trabaja con tus supuestos. Para saber cómo vas de verdad, conecta el MCP de Dropi a Claude y pega este prompt. Ya lleva tu efectividad mínima según los números de arriba.</p>
+  <div class="prompt" id="prompt"></div>
+  <button type="button" class="cta" id="copy">Copiar prompt</button>
+</section>
+
+<section class="sec">
+  <h2>Antes de lanzar un producto</h2>
+  <ul class="check">
+    <li><input type="checkbox" id="k1"><label for="k1"><b>Calcula tu efectividad mínima</b><span>Si ya sabes que necesitas 85 % para no perder y tus pedidos suelen cerrar en 75 %, cambia el precio o el producto antes de pautar.</span></label></li>
+    <li><input type="checkbox" id="k2"><label for="k2"><b>Confirma antes de despachar los productos que más se devuelven</b><span>En mi cuenta, los perfumes de feromonas entregaron 67 % (18 de 27) y el antihongos 91 % (10 de 11). Una confirmación por WhatsApp antes de despachar es la primera prueba que haría con los productos flojos.</span></label></li>
+    <li><input type="checkbox" id="k3"><label for="k3"><b>No recrees pedidos con otra transportadora sin revisar</b><span>En 2025 cancelé 19 de 55 pedidos, varios repetían cliente y ciudad. Revisa si el pedido ya existe antes de crear otro.</span></label></li>
+    <li><input type="checkbox" id="k4"><label for="k4"><b>Mide por producto, transportadora y precio cada semana</b><span>Una transportadora entregó 2 de 6 pedidos cerrados y no lo noté a tiempo. El prompt de arriba te lo muestra en un minuto.</span></label></li>
+    <li><input type="checkbox" id="k5"><label for="k5"><b>Mira solo pedidos cerrados</b><span>Un pedido en camino todavía no es ni entrega ni devolución. Medir con él distorsiona tu porcentaje.</span></label></li>
+  </ul>
+</section>
+
+
+</section>
+
+<section class="pane" id="p1" role="tabpanel" aria-labelledby="nt2" hidden>
+  <p class="hint beg">Si tu producto se agota con la campaña encendida, sigues pagando publicidad y los pedidos se cancelan. Aquí ves con cuántos días cuentas y si otro proveedor te sirve.</p>
+  <div class="panel">
+    <div class="row5">
+      <div class="field"><label for="S">Stock actual (unidades)</label><div class="inp"><input id="S" type="number" inputmode="numeric" min="0" value="40"></div></div>
+      <div class="field"><label for="R">Pedidos por día</label><div class="inp"><input id="R" type="number" inputmode="numeric" min="0" value="12"></div></div>
+      <div class="field"><label for="L">Días que tarda tu proveedor en reponer</label><div class="inp"><input id="L" type="number" inputmode="numeric" min="0" value="4"></div></div>
+    </div>
+    <div class="state r" id="st1" aria-live="polite"><div class="big" id="st1b"></div><p id="st1p"></p></div>
+    <div><div class="gauge" id="gauge"></div><div class="gl"><span>0 días</span><span id="gmax"></span></div></div>
+  </div>
+  <h2>¿Hay otro proveedor igual o más barato?</h2>
+  <p class="sub">Escribe lo que encuentres. Para cada opción calculo cuánto ganas por pedido entregado y a qué efectividad empiezas a perder, con tus mismos fletes y publicidad.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Proveedor</th><th>Costo</th><th>Stock</th><th>Días de stock</th><th>Ganas por entrega</th><th>Efectividad mínima</th><th>Alcanza</th></tr></thead>
+    <tbody id="sup"></tbody>
+  </table></div>
+  <div class="state g" id="bestbox"><div class="big" id="bestb"></div><p id="bestp"></p></div>
+  <h3>Lo que encontré en mi cuenta el 10 de diciembre de 2026</h3>
+  <div class="tablewrap"><table style="min-width:560px">
+    <thead><tr><th>Producto en Dropi</th><th>Costo</th><th>Stock</th><th>Qué significa</th></tr></thead>
+    <tbody>
+      <tr><td>Antihongos x2 (mi producto)</td><td>$11.000</td><td>2.852</td><td style="text-align:left;white-space:normal">Stock de sobra para mi ritmo de pedidos.</td></tr>
+      <tr><td>Trapero mágico giratorio 360 (el que vendí entre $65 y $76 mil)</td><td>–</td><td>–</td><td style="text-align:left;white-space:normal">Ya no aparece en el listado de Dropi.</td></tr>
+      <tr><td>Trapero magic 360</td><td>$36.000</td><td>940</td><td style="text-align:left;white-space:normal">Mismo nombre. Comparar fotos antes de cambiar.</td></tr>
+      <tr><td>Trapero mágico grande 360 con 2 mopas</td><td>$31.000</td><td>985</td><td style="text-align:left;white-space:normal">Mismo nombre. Comparar fotos antes de cambiar.</td></tr>
+      <tr><td>Trapero giratorio 360 con mopa</td><td>$35.000</td><td>80</td><td style="text-align:left;white-space:normal">Poco stock: alcanza para pocos días.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="legend">El costo es el sale_price que devuelve list_products. Un nombre parecido no prueba que sea el mismo producto. Un producto con variaciones puede mostrar stock 0 arriba y tener unidades en cada variación: vi uno con 0 arriba y 98 y 100 en sus variaciones.</p>
+  <h3>Pídele a Claude que lo revise con tu cuenta</h3>
+  <div class="prompt" id="pr1"></div>
+  <button type="button" class="cta" data-copy="pr1">Copiar prompt</button>
+</section>
+
+
+<section class="pane" id="p2" role="tabpanel" aria-labelledby="nt3" hidden>
+  <p class="hint beg">Antes de despachar un pedido contra entrega, marca lo que veas. El semáforo te dice si despachas, confirmas por WhatsApp o verificas primero. Son reglas de partida, no una garantía.</p>
+  <div class="split" style="align-items:start">
+    <div class="rules" id="rules"></div>
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+      <div class="state g" id="st2" aria-live="polite"><div class="big" id="st2b"></div><p id="st2p"></p></div>
+      <div class="box"><h3>Lo que arriesgas</h3><p id="risk" style="font-size:14px"></p></div>
+      <div class="box"><h3>Por qué sale así</h3><ul class="reasons" id="why"></ul></div>
+    </div>
+  </div>
+  <details class="advo" id="adv">
+    <summary>Avanzado: ajusta pesos y cortes</summary>
+    <div class="wgrid" id="wgrid" style="margin-top:12px"></div>
+    <div class="wgrid" style="margin-top:10px">
+      <div class="field"><label for="cy">Amarillo desde (puntos)</label><div class="inp"><input id="cy" type="number" min="0" value="2"></div></div>
+      <div class="field"><label for="cr">Rojo desde (puntos)</label><div class="inp"><input id="cr" type="number" min="0" value="5"></div></div>
+    </div>
+  </details>
+  <h3>Revisa tus pedidos pendientes con el MCP</h3>
+  <div class="prompt" id="pr2"></div>
+  <button type="button" class="cta" data-copy="pr2">Copiar prompt</button>
+  <div class="advo" style="display:flex;flex-direction:column;gap:10px">
+    <h3>Calibra los pesos con tu historial</h3>
+    <div class="prompt" id="pr2c"></div>
+    <button type="button" class="cta" data-copy="pr2c">Copiar prompt</button>
+  </div>
+</section>
+
+
+<section class="pane" id="p3" role="tabpanel" aria-labelledby="nt4" hidden>
+  <p class="sub">Un solo prompt para empezar la semana: mide cómo vas, revisa stock y proveedores y deja señalados los pedidos por confirmar. Usa los números de arriba.</p>
+  <div class="prompt" id="pr3"></div>
+  <button type="button" class="cta" data-copy="pr3">Copiar prompt</button>
+</section>
+
+
+<details class="panel"><summary>Palabras que vas a ver</summary>
+  <dl class="gl">
+    <dt>Contra entrega</dt><dd>El cliente paga cuando recibe el pedido.</dd>
+    <dt>Efectividad</dt><dd>De los pedidos que ya terminaron, cuántos se entregaron. Los cancelados y los que van en camino no cuentan.</dd>
+    <dt>Efectividad mínima</dt><dd>El porcentaje de entregas por debajo del cual pierdes plata con tus números.</dd>
+    <dt>Flete extra si lo devuelven</dt><dd>Lo que pagas de más cuando el pedido regresa. Revísalo en tu Dropi.</dd>
+    <dt>Semáforo</dt><dd>Verde: despacha. Amarillo: confirma con el cliente por WhatsApp. Rojo: verifica antes de despachar.</dd>
+    <dt>MCP de Dropi</dt><dd>El conector que le permite a Claude leer tu cuenta de Dropi. Es de solo lectura.</dd>
+  </dl>
+</details>
+
+<section class="sec">
+  <h2>Por qué existe</h2>
+  <p class="sub">Nació de mi propia cuenta de Dropi: 110 pedidos, 89 cerrados, 21 cancelados y 18 sin entregar. Cada módulo ataca una de las fugas que vi.</p>
+  <div class="why">
+    <div class="box"><span class="num2">79,8 %</span><b>Vender sin saber el punto de equilibrio</b><span class="sub">Mi efectividad real fue 79,8 %. Con precio, costo, flete y publicidad de ejemplo, la mínima es 72 %. Si no haces la cuenta, no sabes si sobra o falta.</span></div>
+    <div class="box"><span class="num2">0 días</span><b>Quedarte sin stock con la campaña encendida</b><span class="sub">Un producto que se agota sigue gastando publicidad y los pedidos se cancelan. El radar calcula los días y busca proveedores de igual o menor costo.</span></div>
+    <div class="box"><span class="num2">67 %</span><b>Despachar lo que se devuelve</b><span class="sub">Los perfumes de feromonas entregaron 18 de 27, contra 86 % del resto. Cada devolución cuesta flete de ida y de regreso: confirmar antes es más barato.</span></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Qué es real y qué falta verificar</h2>
+  <div class="split">
+    <div class="box"><h3>Real</h3>
+      <ul><li>Las cuentas de margen, efectividad mínima y días de stock son matemática exacta con los números que escribes.</li>
+      <li>Las referencias salen de 110 pedidos de la cuenta del autor (89 cerrados), leídos con el MCP de Dropi.</li>
+      <li>Probé <b>list_orders</b>, <b>get_order</b>, <b>list_products</b> y <b>get_customer_fingerprint_profile</b> con esa cuenta el 10 de diciembre de 2026.</li>
+      <li>El panel solo lee. Los teléfonos se usan en memoria para consultar el perfil y no se muestran ni se guardan.</li></ul></div>
+    <div class="box"><h3>Falta verificar</h3>
+      <ul><li>El panel en vivo no lo he visto funcionar de punta a punta con el conector dentro de claude.ai. Si un bloque falla, el resto sigue y dice el motivo.</li>
+      <li>El semáforo de pendientes son reglas de partida con pesos propios, no un modelo entrenado, y la muestra es de una sola cuenta. No tenía pendientes para probarlo en vivo.</li>
+      <li>Que el sistema suba las entregas no está demostrado: es apoyo para decidir. Hay que aplicarlo unas semanas y medir.</li>
+      <li>Un nombre parecido en otro proveedor no prueba que sea el mismo producto. Compara fotos y descripción.</li></ul></div>
+  </div>
+</section>
+
+
+<footer>Sistema Dropi trabaja con lo que escribes y, solo en el panel en vivo y si lo conectas, con la lectura de tu cuenta vía MCP. No guarda datos de compradores. Referencias de la cuenta del autor hasta el 9 de diciembre de 2026.</footer>
+</div>
+</div>
+
+<script>
+
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  function n(id){var v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:0}
+  function money(v){return (v<0?"-$":"$")+Math.round(Math.abs(v)).toLocaleString("es-CO")}
+  function pct(v){return (Math.round(v*10)/10).toString().replace(".",",")+" %"}
+  function dd(v){return (Math.round(v*10)/10).toString().replace(".",",")}
+  function be(P,c,F,D,A){var den=P-c+D;return den>0?(F+D+A)/den:Infinity}
+
+  /* Nivel y pestañas */
+  function setLevel(a){document.body.classList.toggle("adv",a);$("lv-a").setAttribute("aria-pressed",a);$("lv-b").setAttribute("aria-pressed",!a);if(!a)$("adv").open=false;render()}
+  $("lv-a").onclick=function(){setLevel(true)};$("lv-b").onclick=function(){setLevel(false)};
+  /* Stock y proveedores */
+  var alt=[{nm:"Alternativa A",c:28000,s:500},{nm:"Alternativa B",c:30000,s:120}];
+  $("sup").innerHTML='<tr id="r0"><td><b>Tu proveedor actual</b></td><td id="r0c"></td><td id="r0s"></td><td id="r0d"></td><td id="r0w"></td><td id="r0b"></td><td id="r0a"></td></tr>'+
+    alt.map(function(a,i){var k=i+1;return '<tr id="r'+k+'"><td><input class="nm" id="n'+k+'" value="'+a.nm+'" aria-label="Nombre del proveedor"></td><td><input id="c'+k+'" type="number" min="0" step="500" value="'+a.c+'" aria-label="Costo"></td><td><input id="s'+k+'" type="number" min="0" value="'+a.s+'" aria-label="Stock"></td><td id="d'+k+'"></td><td id="w'+k+'"></td><td id="b'+k+'"></td><td id="a'+k+'"></td></tr>'}).join("");
+  function stock(){
+    var P=n("P"),C=n("C"),F=n("F"),D=n("D"),A=n("A"),S=n("S"),R=n("R"),L=n("L");
+    var days=R>0?S/R:Infinity, st=$("st1");
+    var safe=L+3;
+    if(R<=0){st.className="state g";$("st1b").textContent="Sin ventas por día: el stock no corre";$("st1p").textContent="Escribe cuántos pedidos tienes por día para calcular los días de stock."}
+    else if(days<L){st.className="state r";$("st1b").textContent="Te quedan "+dd(days)+" días y la reposición tarda "+dd(L);$("st1p").textContent="Te quedas sin producto antes de que llegue más. Pausa la campaña o pasa a otro proveedor hoy."}
+    else if(days<safe){st.className="state y";$("st1b").textContent="Te quedan "+dd(days)+" días: vas justo";$("st1p").textContent="Alcanza hasta la reposición, pero sin margen. Pide reposición ya o ten listo otro proveedor."}
+    else{st.className="state g";$("st1b").textContent="Te quedan "+dd(days)+" días: vas bien";$("st1p").textContent="Tienes más de "+dd(safe)+" días de aire. Vuelve a mirar en unos días."}
+    var span=Math.max(L+8,isFinite(days)?days:0,1);
+    $("gauge").innerHTML='<div class="f" style="width:'+Math.min(100,(isFinite(days)?days:span)/span*100)+'%;background:var(--'+(days<L?"bad":days<safe?"warn":"good")+')"></div><div class="m" style="left:'+(L/span*100)+'%"></div>';
+    $("gmax").textContent=dd(span)+" días · línea punteada: reposición";
+    var rows=[{c:C,s:S,id:0}];
+    for(var i=1;i<=2;i++)rows.push({c:n("c"+i),s:n("s"+i),id:i,nm:$("n"+i).value||("Opción "+i)});
+    var base=be(P,C,F,D,A), best=null;
+    rows.forEach(function(r){
+      r.days=R>0?r.s/R:Infinity; r.win=P-r.c-F; r.be=be(P,r.c,F,D,A); r.ok=r.days>=safe||R<=0;
+      if(r.id>0&&r.ok&&r.c<=C&&(!best||r.be<best.be||(r.be===best.be&&r.s>best.s)))best=r;
+    });
+    rows.forEach(function(r){
+      var k=r.id; var set=function(id,t){$(id).textContent=t};
+      if(k===0){set("r0c",money(r.c));set("r0s",String(r.s))}
+      set((k===0?"r0d":"d"+k),isFinite(r.days)?dd(r.days):"–");
+      set((k===0?"r0w":"w"+k),money(r.win));
+      set((k===0?"r0b":"b"+k),isFinite(r.be)?(r.be>1?"Más de 100 %":pct(r.be*100)):"Imposible");
+      var a=$(k===0?"r0a":"a"+k);a.textContent=r.ok?"Sí":"No";a.className=r.ok?"ok":"no";
+      $("r"+k).className=(best&&best===r)?"best":"";
+    });
+    var bb=$("bestbox");
+    if(best){var diff=best.win-(P-C-F);bb.className="state g";
+      $("bestb").textContent="Mejor opción: "+best.nm;
+      $("bestp").textContent="Cuesta "+(best.c<C?money(C-best.c)+" menos":"lo mismo")+", alcanza para "+dd(best.days)+" días"+(diff>0?" y ganas "+money(diff)+" más por entrega":"")+". Tu efectividad mínima pasa de "+(isFinite(base)?pct(base*100):"imposible")+" a "+(isFinite(best.be)?pct(best.be*100):"imposible")+".";}
+    else{bb.className="state y";$("bestb").textContent="Ninguna alternativa cumple todavía";
+      $("bestp").textContent="Busca una opción con costo igual o menor al tuyo y stock para al menos "+dd(safe)+" días. Si tu proveedor actual sí alcanza, sigue con él.";}
+    $("pr1").textContent=prompt1(P,F,D,A,L,safe);
+  }
+  function prompt1(P,F,D,A,L,safe){
+    return "Usa el MCP de Dropi.\n"+
+    "1. Con list_orders trae mis pedidos de los últimos 30 días y usa get_order para ver el producto de cada uno. Cuenta cuántos pedidos por día tuve de cada producto.\n"+
+    "2. Con list_products (get_stock en true y search con una palabra exacta del nombre) revisa el stock actual de esos productos. Si un producto tiene variaciones, suma el stock de sus variaciones.\n"+
+    "3. Calcula días de stock = stock ÷ pedidos por día. Marca como alerta los que tengan menos de "+dd(safe)+" días (mi proveedor tarda "+dd(L)+" días en reponer).\n"+
+    "4. Para cada alerta, busca productos con el mismo nombre en otros proveedores (list_products con get_stock en true y search con una palabra exacta del nombre; el sale_price es mi costo) con costo igual o menor al actual y stock para al menos "+dd(L+7)+" días. Muéstrame proveedor, costo, stock, diferencia de costo y la efectividad mínima para no perder con precio de venta "+money(P)+", flete "+money(F)+", flete extra por devolución "+money(D)+" y publicidad "+money(A)+" por pedido.\n"+
+    "5. Un nombre parecido no prueba que sea el mismo producto: dime qué debo comparar (fotos, descripción) antes de cambiar. No cambies nada ni crees pedidos. No muestres datos de compradores.";
+  }
+
+  /* Clientes en riesgo */
+  var rules=[
+    {id:"h",type:"sel",label:"Historial del cliente en tu cuenta",opts:[["0","Sin devoluciones ni cancelaciones",0],["1","Tuvo 1 devolución, rechazo o cancelación","h1"],["2","Tuvo 2 o más","h2"]],ev:"Sentido común. En mi cuenta 2 clientes volvieron a pedir tras una devolución: uno recibió y el otro la devolvió otra vez (muestra mínima)."},
+    {id:"dup",label:"Hay un pedido cancelado del mismo cliente y ciudad hace pocos días",w:2,ev:"En 2025 cancelé 19 de 55 pedidos y varios repetían cliente y ciudad. En 2026 bajé a 2 de 55."},
+    {id:"prod",label:"El producto entrega menos de 75 % en tu cuenta",w:2,ev:"En la mía, feromonas 67 % y ollas 67 %, contra 86 % del resto."},
+    {id:"band",label:"Precio en el rango donde tu efectividad es más baja",w:1,ev:"En la mía, de 50 a 80 mil: 72 % sin Futura. Mezcla productos."},
+    {id:"addr",label:"Dirección incompleta o sin referencia",w:2,ev:"Sentido común. No lo medí."},
+    {id:"phone",label:"Teléfono incompleto o que no responde",w:1,ev:"Sentido común. En mi cuenta, 3 pedidos con teléfono de 9 dígitos: 2 llegaron y 1 se devolvió. No concluyente."},
+    {id:"perf",label:"El perfil del cliente en Dropi marca 50 % o más de probabilidad de devolución",w:3,ev:"get_customer_fingerprint_profile devuelve delivery_probability y return_probability a partir del teléfono. Lo probé con 6 pedidos míos ya cerrados: apuntó bien en 4 y en 2 no tenía datos o era ambiguo. Pero el perfil ya incluye esos pedidos, así que no prueba nada: úsalo en pedidos nuevos. Si devuelve 0 y 0, es falta de datos, no un cliente riesgoso."},
+    {id:"perfm",label:"El perfil marca de 20 % a 49 % de probabilidad de devolución",w:1,ev:"Misma herramienta. Marca solo una de las dos."},
+    {id:"off",label:"El cliente recoge en oficina de la transportadora",w:-1,ev:"En la mía, 88 % recogidos en oficina contra 75 % a domicilio (25 pedidos). Señal débil."}
+  ];
+  var W={h1:2,h2:4,dup:2,prod:2,band:1,addr:2,phone:1,perf:3,perfm:1,off:-1};
+  var wl={h1:"1 antecedente",h2:"2 o más antecedentes",dup:"Cancelado repetido",prod:"Producto flojo",band:"Rango de precio",addr:"Dirección",phone:"Teléfono",perf:"Devolución probable 50 % o más",perfm:"Devolución probable 20 a 49 %",off:"Recoge en oficina"};
+  $("rules").innerHTML=rules.map(function(r){
+    if(r.type==="sel")return '<div class="rule"><span></span><div><b><label for="rk_h">'+r.label+'</label></b><select id="rk_h">'+r.opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>'}).join("")+'</select><span class="ev" style="display:block;margin-top:4px">'+r.ev+'</span></div><span class="w" id="wv_h"></span></div>';
+    return '<div class="rule"><input type="checkbox" id="rk_'+r.id+'"><div><b><label for="rk_'+r.id+'">'+r.label+'</label></b><span class="ev">'+r.ev+'</span></div><span class="w" id="wv_'+r.id+'"></span></div>';
+  }).join("");
+  $("wgrid").innerHTML=Object.keys(W).map(function(k){return '<div class="field"><label for="w_'+k+'">'+wl[k]+'</label><div class="inp"><input id="w_'+k+'" type="number" step="1" value="'+W[k]+'"></div></div>'}).join("");
+  function wv(k){var v=parseFloat($("w_"+k).value);return isFinite(v)?v:0}
+  function sg(v){return (v>0?"+":"")+v}
+  function risk(){
+    var F=n("F"),D=n("D"),score=0,why=[];
+    var h=$("rk_h").value;
+    if(h==="1"){score+=wv("h1");why.push(wl.h1+" ("+sg(wv("h1"))+")")}
+    if(h==="2"){score+=wv("h2");why.push(wl.h2+" ("+sg(wv("h2"))+")")}
+    ["dup","prod","band","addr","phone","perf","perfm","off"].forEach(function(k){if($("rk_"+k).checked){score+=wv(k);why.push(wl[k]+" ("+sg(wv(k))+")")}});
+    $("wv_h").textContent=h==="2"?sg(wv("h2")):(h==="1"?sg(wv("h1")):"0");
+    ["dup","prod","band","addr","phone","perf","perfm","off"].forEach(function(k){$("wv_"+k).textContent=sg(wv(k))});
+    var cy=n("cy"),cr=n("cr"),st=$("st2");
+    if(score>=cr){st.className="state r";$("st2b").textContent="Rojo · "+score+" puntos";$("st2p").textContent="No despaches sin hablar con el cliente. Verifica dirección y que quiere el pedido."}
+    else if(score>=cy){st.className="state y";$("st2b").textContent="Amarillo · "+score+" puntos";$("st2p").textContent="Confirma por WhatsApp antes de despachar."}
+    else{st.className="state g";$("st2b").textContent="Verde · "+score+" puntos";$("st2p").textContent="Despacha con normalidad."}
+    $("risk").textContent="Si este pedido se devuelve pierdes "+money(F+D)+" de flete, sin contar la publicidad. Una llamada o un mensaje cuesta mucho menos.";
+    $("why").innerHTML=why.length?why.map(function(x){return "<li>"+x+"</li>"}).join(""):"<li>No marcaste ninguna señal.</li>";
+    $("pr2").textContent=prompt2(cy,cr);
+    $("pr2c").textContent=prompt2c();
+  }
+  function wtxt(){return Object.keys(W).map(function(k){return wl[k]+" "+sg(wv(k))}).join(", ")}
+  function prompt2(cy,cr){
+    return "Usa el MCP de Dropi. Trae mis pedidos en estado PENDIENTE CONFIRMACION o PENDIENTE con list_orders.\n"+
+    "Para cada uno revisa estas señales: (a) el mismo cliente tuvo devoluciones, rechazos o cancelaciones antes en mi cuenta; (b) hay un pedido cancelado del mismo cliente y ciudad en los últimos 15 días; (c) el producto tiene menos de 75 % de efectividad en mis últimos 90 días; (d) la dirección está incompleta o el teléfono no tiene 10 dígitos; (e) consulta get_customer_fingerprint_profile con el teléfono de cada pedido (customer_phone de list_orders) y usa solo delivery_probability y return_probability. Si ambas son 0, repórtalo como sin datos suficientes y no como cliente riesgoso. Nunca muestres el teléfono; (f) el cliente recoge en oficina de la transportadora.\n"+
+    "Puntúa con estos pesos: "+wtxt()+". Verde por debajo de "+cy+" puntos, amarillo desde "+cy+" (confirmar por WhatsApp antes de despachar), rojo desde "+cr+" (verificar antes de despachar).\n"+
+    "Muéstrame solo el número de pedido, el puntaje y los motivos. No muestres nombres, teléfonos ni direcciones. No crees, canceles ni modifiques pedidos.";
+  }
+  function prompt2c(){
+    return "Usa el MCP de Dropi. Con mis pedidos cerrados de los últimos 6 meses (ENTREGADO, DEVOLUCION y RECHAZADO), calcula para cada señal (antecedentes del cliente, pedido cancelado repetido, producto, rango de precio, dirección incompleta, teléfono incompleto, recoge en oficina) el porcentaje de pedidos que no se entregaron cuando la señal estaba presente y cuando no. Muestra cuántos pedidos hay en cada grupo y marca los que tengan menos de 10.\n"+
+    "Con eso, sugiere nuevos pesos para mi semáforo (actuales: "+wtxt()+"). No cambies nada. No muestres datos de compradores.";
+  }
+
+  /* Rutina del lunes */
+  function prompt3(){
+    var P=n("P"),F=n("F"),D=n("D"),A=n("A"),C=n("C"),L=n("L");
+    var b=be(P,C,F,D,A);
+    return "Usa el MCP de Dropi y prepárame el resumen de la semana en una sola página.\n"+
+    "A. Efectividad: con list_orders de los últimos 90 días calcula ENTREGADO ÷ (ENTREGADO + DEVOLUCION + RECHAZADO), sin contar CANCELADO ni pedidos en camino. Mi efectividad mínima para no perder es "+(isFinite(b)&&b<=1?pct(b*100):"mayor a 100 %")+". Muéstrala por transportadora, por producto (usa get_order), por ciudad y por rango de precio, y marca lo que esté por debajo de mi mínima con al menos 8 pedidos cerrados.\n"+
+    "B. Stock: revisa con list_products el stock de mis productos activos. Si no hay dato de stock, dilo. Alerta si quedan menos de "+dd(L+3)+" días y busca el mismo producto con otro proveedor a costo igual o menor.\n"+
+    "C. Pedidos por confirmar: de mis pedidos pendientes, dime cuáles tienen señales de devolución o cancelación (antecedentes del cliente, cancelado repetido, producto flojo, dirección o teléfono incompletos).\n"+
+    "Cierra con las 3 acciones que más entregas me pueden recuperar esta semana. No muestres datos de compradores. No crees, canceles ni modifiques pedidos.";
+  }
+
+  function render(){stock();risk();$("pr3").textContent=prompt3()}
+  ["P","C","F","D","A","S","R","L","c1","s1","c2","s2","n1","n2","cy","cr"].forEach(function(i){$(i).addEventListener("input",render)});
+  document.addEventListener("change",function(e){if(e.target.id==="rk_perf"&&e.target.checked)$("rk_perfm").checked=false;if(e.target.id==="rk_perfm"&&e.target.checked)$("rk_perf").checked=false;if(e.target.closest("#rules")||e.target.closest("#wgrid"))render()});
+  document.addEventListener("input",function(e){if(e.target.closest("#wgrid"))render()});
+  document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){
+    var el=$(b.getAttribute("data-copy")),t=b.textContent;
+    function done(){b.textContent="Copiado";setTimeout(function(){b.textContent=t},1800)}
+    function sel(){var r=document.createRange();r.selectNodeContents(el);var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selecciona y copia"}
+    try{navigator.clipboard.writeText(el.textContent).then(done,sel)}catch(x){sel()}
+  })});
+  render();
+})();
+
+</script>
+<script>
+
+(function(){
+  var ids=["p","c","f","d","a","e"], $=function(i){return document.getElementById(i)};
+  var KEY="dropi-calc-v1";
+  var bench=[
+    ["Todos mis pedidos",89,79.8,"71 de 89"],
+    ["Antihongos x2 (mi producto más estable)",11,90.9,"10 de 11"],["Perfumes de feromonas (3 productos)",27,66.7,"18 de 27"],["Ollas de 13 piezas",6,66.7,"4 de 6"],["Recoge en oficina de la transportadora",25,88,"22 de 25"],["Entrega a domicilio (sin Futura)",51,80.4,"41 de 51"],["Hasta 50 mil (sin Futura)",17,94.1,"16 de 17"],
+    ["De 50 a 80 mil (sin Futura)",43,72.1,"31 de 43"],
+    ["Más de 80 mil (sin Futura)",16,100,"16 de 16"],
+    ["Mis primeros pedidos (abr–may 2025)",9,66.7,"6 de 9"]
+  ];
+  function num(id){var v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:0}
+  function money(v){var s=Math.round(Math.abs(v)).toLocaleString("es-CO");return (v<0?"-$":"$")+s}
+  function k(v){var a=Math.abs(v),s=a>=1e6?(a/1e6).toFixed(1).replace(".",",")+" M":Math.round(a/1000)+" mil";return (v<0?"-$":"$")+s}
+  function pct(v){return (Math.round(v*10)/10).toString().replace(".",",")+" %"}
+  function calc(){
+    var P=num("p"),C=num("c"),F=num("f"),D=num("d"),A=num("a"),e=num("e")/100;
+    var win=P-C-F, loss=F+D, den=P-C+D;
+    var beRaw=den>0?(F+D+A)/den:Infinity;
+    return {P:P,C:C,F:F,D:D,A:A,e:e,win:win,loss:loss,be:beRaw,profit:function(x){return 100*(x*win-(1-x)*loss-A)}};
+  }
+  function render(){
+    var m=calc(), r=m.profit(m.e), ok=r>=0;
+    $("eout").textContent=Math.round(m.e*100)+" %";
+    $("n-win").textContent=money(m.win);
+    $("n-loss").textContent=money(-m.loss);
+    $("n-100").textContent=money(r);
+    var beTxt, canBe=isFinite(m.be)&&m.be<=1;
+    beTxt=!isFinite(m.be)?"Imposible":(m.be>1?"Más de 100 %":pct(m.be*100));
+    $("n-min").textContent=beTxt;
+    var v=$("verdict"); v.className="verdict "+(ok?"ok":"no");
+    if(!canBe){
+      v.className="verdict no";
+      $("vbig").textContent="Con estos números no ganas, ni entregando todo";
+      $("vsub").textContent="Aun con 100 % de entregas, la ganancia por pedido no cubre la publicidad. Sube el precio, baja el costo o consigue un mejor flete.";
+    }else if(ok){
+      $("vbig").textContent="Con "+Math.round(m.e*100)+" % de entrega ganas "+money(r)+" por cada 100 pedidos";
+      $("vsub").textContent="Tu margen de seguridad es de "+Math.round((m.e-m.be)*100)+" puntos: si la efectividad baja de "+pct(m.be*100)+", empiezas a perder.";
+    }else{
+      $("vbig").textContent="Con "+Math.round(m.e*100)+" % de entrega pierdes "+money(-r)+" por cada 100 pedidos";
+      $("vsub").textContent="Necesitas al menos "+pct(m.be*100)+" de entregas. Te faltan "+Math.round((m.be-m.e)*100)+" puntos.";
+    }
+    chart(m,canBe);
+    $("prompt").textContent=promptText(m,canBe);
+    try{var o={};ids.forEach(function(i){o[i]=$(i).value});localStorage.setItem(KEY,JSON.stringify(o))}catch(x){}
+  }
+  function niceStep(range){var raw=range/4,mag=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/mag;return (n<1.5?1:n<3?2:n<7?5:10)*mag}
+  function chart(m,canBe){
+    var W=640,H=260,L=64,R=16,T=16,B=34,x0=0.5,x1=1.0;
+    var lo=Math.min(0,m.profit(x0),m.profit(x1)), hi=Math.max(0,m.profit(x0),m.profit(x1));
+    if(hi-lo<1){hi=lo+1000}
+    var step=niceStep(hi-lo), ymin=Math.floor(lo/step)*step, ymax=Math.ceil(hi/step)*step;
+    function X(v){return L+(v-x0)/(x1-x0)*(W-L-R)}
+    function Y(v){return T+(ymax-v)/(ymax-ymin)*(H-T-B)}
+    var s="";
+    for(var y=ymin;y<=ymax+step/2;y+=step){s+='<line class="'+(Math.abs(y)<1e-6?"zero":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(y)+'" y2="'+Y(y)+'"/><text class="tx" x="'+(L-8)+'" y="'+(Y(y)+4)+'" text-anchor="end">'+k(y)+'</text>'}
+    for(var t=50;t<=100;t+=10){s+='<text class="tx" x="'+X(t/100)+'" y="'+(H-12)+'" text-anchor="middle">'+t+' %</text>'}
+    s+='<line class="line" x1="'+X(x0)+'" y1="'+Y(m.profit(x0))+'" x2="'+X(x1)+'" y2="'+Y(m.profit(x1))+'" style="stroke-linecap:round"/>';
+    if(canBe&&m.be>=x0){
+      var bx=X(m.be), anc=bx>W-150?"end":"start", off=anc==="end"?-6:6;
+      s+='<line class="be" x1="'+bx+'" x2="'+bx+'" y1="'+T+'" y2="'+(H-B)+'"/><text class="tx b" x="'+(bx+off)+'" y="'+(T+12)+'" text-anchor="'+anc+'">Punto de equilibrio '+pct(m.be*100)+'</text>';
+    }
+    s+='<circle class="dot" cx="'+X(m.e)+'" cy="'+Y(m.profit(m.e))+'" r="6"/>';
+    $("chart").innerHTML=s;
+  }
+  function promptText(m,canBe){
+    var be=canBe?pct(m.be*100):"imposible de alcanzar con mis números actuales";
+    return "Usa el MCP de Dropi. Trae mis pedidos de los últimos 90 días con list_orders.\n"+
+    "Calcula mi efectividad = ENTREGADO / (ENTREGADO + DEVOLUCION + RECHAZADO). No cuentes los CANCELADO ni los pedidos que siguen en camino.\n"+
+    "Mi efectividad mínima para no perder plata es "+be+". Dime si estoy por encima o por debajo y por cuántos puntos.\n"+
+    "Muéstrame la efectividad por transportadora, por producto (usa get_order para ver el producto de cada pedido), por ciudad y por rango de precio (hasta 50 mil, 50 a 80 mil, más de 80 mil). Marca en rojo lo que esté por debajo de mi mínima y tenga al menos 8 pedidos cerrados.\n"+
+    "Avísame si hay pedidos cancelados que se repiten con el mismo cliente y ciudad.\n"+
+    "Para cada alerta, dime en una frase qué cambiar. No muestres nombres, teléfonos ni direcciones de compradores. No crees ni canceles pedidos.";
+  }
+  function setE(v){$("e").value=v;render()}
+  $("chips").innerHTML='<button type="button" class="chip" data-e="70">70 %</button><button type="button" class="chip" data-e="80">80 %</button><button type="button" class="chip" data-e="90">90 %</button>';
+  $("chips").addEventListener("click",function(ev){var b=ev.target.closest("button");if(b)setE(b.getAttribute("data-e"))});
+  $("bench").innerHTML=bench.map(function(r){
+    return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+pct(r[2])+' <span style="color:var(--muted);font-size:12px">('+r[3]+')</span></td><td style="color:var(--muted);font-size:12.5px">'+(r[1]<15?"Pequeña":(r[1]<40?"Media":"Mayor"))+'</td><td><button type="button" class="chip" data-e="'+Math.round(r[2])+'">Probar</button></td></tr>';
+  }).join("");
+  $("bench").addEventListener("click",function(ev){var b=ev.target.closest("button");if(b)setE(b.getAttribute("data-e"))});
+  ids.forEach(function(i){$(i).addEventListener("input",render)});
+  try{var o=JSON.parse(localStorage.getItem(KEY)||"null");if(o)ids.forEach(function(i){if(o[i]!==undefined)$(i).value=o[i]})}catch(x){}
+  $("copy").addEventListener("click",function(){
+    var el=$("prompt"),b=this;
+    function done(){b.textContent="Copiado";setTimeout(function(){b.textContent="Copiar prompt"},1800)}
+    function sel(){var r=document.createRange();r.selectNodeContents(el);var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selecciona y copia"}
+    try{navigator.clipboard.writeText(el.textContent).then(done,sel)}catch(x){sel()}
+  });
+  render();
+})();
+
+</script>
+<script>
+
+(function(){
+  var SERVER="Dropi MCP";
+  var $=function(i){return document.getElementById(i)};
+  var mcp=null;
+  function n(id){var v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:0}
+  function money(v){return "$"+Math.round(v).toLocaleString("es-CO")}
+  function pct(v){return (Math.round(v*10)/10).toString().replace(".",",")+" %"}
+  function dd(v){return (Math.round(v*10)/10).toString().replace(".",",")}
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+  function clear(x){while(x.firstChild)x.removeChild(x.firstChild)}
+  function setStatus(t){$("status").textContent=t}
+  function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+  function addDays(d,k){var x=new Date(d.getTime());x.setDate(x.getDate()+k);return x}
+
+  /* Mensajes de error por código */
+  function errText(e){
+    var c=e&&e.code;
+    if(c==="server_not_connected")return "No encuentro el conector de Dropi. Revisa en claude.ai, Configuración, Conectores, que \"Dropi MCP\" esté agregado y conectado.";
+    if(c==="needs_reauth")return "La sesión del conector de Dropi venció. Reconéctalo en claude.ai, Configuración, Conectores.";
+    if(c==="not_in_manifest"||c==="consent_required")return "No diste permiso a este panel para usar el conector de Dropi. Ábrelo de nuevo y acepta.";
+    if(c==="approval_required")return "Falta tu aprobación para esta consulta. Pulsa el botón otra vez y acepta.";
+    if(c==="blocked_by_policy")return "Esta herramienta no está disponible para tu cuenta.";
+    if(c==="response_too_large")return "La respuesta fue demasiado grande. Prueba de nuevo.";
+    if(c==="tool_error")return "Dropi devolvió un error: "+String((e&&e.message)||"").slice(0,160);
+    if(c==="server_unavailable"||c==="upstream_error"||c==="rate_limited")return "Dropi no respondió. Prueba de nuevo en un momento.";
+    return "No pude consultar Dropi ("+(c||"error")+").";
+  }
+  function note(kind,t){var d=el("div","msg "+kind,t);$("alerts").appendChild(d)}
+
+  /* Llamadas y lectura de respuestas */
+  function call(tool,input){return mcp.callTool(SERVER,tool,input,{cache:false})}
+  function textOf(r){
+    var t=(r.content||[]).filter(function(b){return b&&b.type==="text"}).map(function(b){return b.text}).join("\n");
+    if(!t&&typeof r.payload==="string")t=r.payload;
+    return t||"";
+  }
+  function csv(line){
+    var out=[],cur="",q=false;
+    for(var i=0;i<line.length;i++){var ch=line[i];
+      if(q){if(ch==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+      else if(ch==='"')q=true; else if(ch===","){out.push(cur);cur=""} else cur+=ch}
+    out.push(cur);return out}
+  function tableRows(r,key){
+    var s=r.structuredContent;
+    if(s&&Array.isArray(s[key||"items"]))return s[key||"items"];
+    if(r.payload&&typeof r.payload==="object"&&Array.isArray(r.payload[key||"items"]))return r.payload[key||"items"];
+    var lines=textOf(r).split("\n"),rows=[];
+    for(var i=0;i<lines.length;i++){
+      var m=/^items\[\d+\]\{([^}]*)\}:/.exec(lines[i]);
+      if(!m)continue;
+      var cols=m[1].split(",");
+      for(var j=i+1;j<lines.length&&/^\s+\S/.test(lines[j]);j++){
+        var f=csv(lines[j].trim()),o={};
+        cols.forEach(function(c,k){o[c]=f[k]});rows.push(o)}
+      break}
+    return rows}
+  async function fetchOrders(from,until,status){
+    var all=[],start=0;
+    for(var g=0;g<30;g++){
+      var inp={from:from,until:until,result_number:100,start:start};
+      if(status)inp.status=status;
+      var r=await call("list_orders",inp),rows=tableRows(r);
+      all=all.concat(rows);
+      if(rows.length<100)break;
+      start+=100}
+    return all}
+  function parseOrderItems(r){
+    var s=r.structuredContent&&r.structuredContent.items;
+    if(Array.isArray(s))return s.map(function(x){return{id:String(x.product_id),name:String(x.product_name||x.name||""),qty:+x.qty||1}});
+    var lines=textOf(r).split("\n"),out=[];
+    for(var i=0;i<lines.length;i++){
+      var m=/^items\[\d+\]\{([^}]*)\}:/.exec(lines[i]);
+      if(!m)continue;var cols=m[1].split(",");
+      for(var j=i+1;j<lines.length&&/^\s+\S/.test(lines[j]);j++){
+        var f=csv(lines[j].trim()),o={};cols.forEach(function(c,k){o[c]=f[k]});
+        out.push({id:String(o.product_id),name:String(o.product_name||""),qty:+o.qty||1})}
+      break}
+    return out}
+  function parseProducts(r){
+    var s=r.structuredContent&&r.structuredContent.items;
+    if(Array.isArray(s))return s.map(function(x){
+      var vs=0;(x.variations||[]).forEach(function(v){vs+=+v.stock||0});
+      return{id:String(x.id),name:String(x.name||""),cost:+x.sale_price||0,stock:Math.max(+x.stock||0,vs),sup:x.supplier_id}});
+    var t=textOf(r),parts=t.split(/^\s+- id:\s*/m).slice(1);
+    return parts.map(function(p){
+      var id=(/^(\d+)/.exec(p)||[])[1],nm=(/^\s+name:\s*(.*)$/m.exec(p)||[])[1]||"",
+          pr=+((/^\s+sale_price:\s*(\d+)/m.exec(p)||[])[1]||0),
+          top=+((/^\s{4}stock:\s*(\d+)/m.exec(p)||[])[1]||0),
+          sup=(/^\s+supplier_id:\s*(\d+)/m.exec(p)||[])[1],vs=0,
+          vi=p.indexOf("variations");
+      if(vi>=0){var re=/stock:\s*(\d+)/g,m,seg=p.slice(vi);while((m=re.exec(seg)))vs+=+m[1]}
+      return{id:String(id),name:nm.replace(/^"|"$/g,""),cost:pr,stock:Math.max(top,vs),sup:sup}})}
+  function parseFp(r){
+    var s=r.structuredContent||(r.payload&&typeof r.payload==="object"?r.payload:null),t=textOf(r);
+    function g(k){if(s&&s[k]!==undefined)return +s[k];var m=new RegExp(k+":\\s*\"?([\\d.]+)").exec(t);return m?+m[1]:null}
+    return{d:g("delivery_probability"),r:g("return_probability"),none:/No se encontr/i.test(t)}}
+  async function pool(items,k,fn){
+    var out=new Array(items.length),i=0;
+    async function w(){while(i<items.length){var j=i++;try{out[j]=await fn(items[j],j)}catch(e){out[j]={error:e}}}}
+    var ws=[];for(var x=0;x<k;x++)ws.push(w());await Promise.all(ws);return out}
+
+  /* Bloque 1: efectividad */
+  var OK="ENTREGADO",BAD={"DEVOLUCION":1,"RECHAZADO":1};
+  function eff(rows){var e=0,b=0;rows.forEach(function(o){if(o.status===OK)e++;else if(BAD[o.status])b++});return{e:e,b:b,t:e+b,v:e+b?e/(e+b)*100:null}}
+  function barRow(parent,label,e,minPct){
+    var row=el("div","br"),tr=el("div","t"),i=el("i"),v=e.v;
+    row.appendChild(el("span","",label));
+    i.style.width=(v===null?0:v)+"%";
+    i.style.background="var(--"+(v===null?"muted":v>=minPct?"good":"bad")+")";
+    tr.appendChild(i);
+    if(minPct<=100){var u=el("u");u.style.left=minPct+"%";tr.appendChild(u)}
+    row.appendChild(tr);
+    row.appendChild(el("small","",v===null?"sin datos":pct(v)+" · "+e.e+" de "+e.t));
+    parent.appendChild(row)}
+  function renderEff(orders){
+    var P=n("P"),C=n("C"),F=n("F"),D=n("D"),A=n("A"),den=P-C+D,minE=den>0?(F+D+A)/den*100:101;
+    var all=eff(orders),canc=orders.filter(function(o){return o.status==="CANCELADO"}).length;
+    var k=$("kpis");clear(k);
+    function kp(cls,big,small){var d=el("div","kpi "+cls);d.appendChild(el("b","",big));d.appendChild(el("span","",small));k.appendChild(d)}
+    kp(all.v===null?"":(all.v>=minE?"g":"r"),all.v===null?"–":pct(all.v),"efectividad en 90 días");
+    kp("",String(all.t),"pedidos cerrados");
+    kp("g",String(all.e),"entregados");
+    kp(all.b?"r":"",String(all.b),"devueltos o rechazados");
+    kp("",String(canc),"cancelados (no cuentan)");
+    kp("",minE<=100?pct(minE):"–","efectividad mínima para no perder");
+    var by={};orders.forEach(function(o){var c=o.shipping_company||"Sin transportadora";(by[c]=by[c]||[]).push(o)});
+    var bc=$("bycar");clear(bc);
+    Object.keys(by).map(function(c){return[c,eff(by[c])]}).filter(function(x){return x[1].t>0}).sort(function(a,b){return b[1].t-a[1].t}).forEach(function(x){barRow(bc,x[0],x[1],minE)});
+    if(!bc.firstChild)bc.appendChild(el("p","sub","Sin pedidos cerrados en el período."));
+    var bands=[["Hasta $50.000",0,50000],["$50.000 a $80.000",50000,80000],["Más de $80.000",80000,1e12]],bb=$("byband");clear(bb);
+    bands.forEach(function(b){var rs=orders.filter(function(o){var t=+o.total||0;return t>b[1]&&t<=b[2]||(b[1]===0&&t<=b[2])});barRow(bb,b[0],eff(rs),minE)});
+    $("note1").textContent="La línea punteada es tu efectividad mínima con los números de arriba. Con menos de 10 pedidos cerrados, un grupo no dice mucho."}
+
+  /* Bloque 2: stock */
+  function mainWord(name){
+    var w=name.normalize("NFD").replace(/[̀-ͯ]/g,"").split(/[^A-Za-z0-9]+/).filter(function(x){return x.length>=4});
+    w.sort(function(a,b){return b.length-a.length});return w[0]||""}
+  async function renderStock(orders,today){
+    var L=n("L"),safe=L+3,since=iso(addDays(today,-30));
+    var recent=orders.filter(function(o){return o.status!=="CANCELADO"&&String(o.created_at||"").slice(0,10)>=since}).slice(0,40);
+    var details=await pool(recent,4,async function(o){return parseOrderItems(await call("get_order",{id:String(o.order_id)}))});
+    var prod={};
+    details.forEach(function(its){if(!its||its.error)return;its.forEach(function(it){var p=prod[it.id]||(prod[it.id]={id:it.id,name:it.name,qty:0});p.qty+=it.qty})});
+    var top=Object.keys(prod).map(function(k){return prod[k]}).sort(function(a,b){return b.qty-a.qty}).slice(0,6);
+    var tb=$("stk"),al=$("alts");clear(tb);clear(al);
+    if(!top.length){var tr0=el("tr"),td0=el("td","w","No hay ventas en los últimos 30 días para calcular.");td0.colSpan=6;tr0.appendChild(td0);tb.appendChild(tr0);return}
+    var span=Math.max(1,Math.min(30,recent.length?30:1));
+    for(var i=0;i<top.length;i++){
+      var p=top[i],rate=p.qty/span,w=mainWord(p.name),found=null,list=[];
+      setStatus("Revisando stock: "+(i+1)+" de "+top.length+"…");
+      try{if(w){list=parseProducts(await call("list_products",{search:w,get_stock:true,page_size:100}));
+        found=list.filter(function(x){return x.id===p.id})[0]||null}}catch(e){}
+      var tr=el("tr"),days=found&&rate>0?found.stock/rate:null,st,cls;
+      if(!found){st="No aparece en el listado";cls="n"}
+      else if(days<L){st="Rojo: se acaba antes de reponer";cls="r"}
+      else if(days<safe){st="Amarillo: vas justo";cls="y"}
+      else{st="Verde";cls="g"}
+      tr.appendChild(el("td","",p.name));
+      tr.appendChild(el("td","",dd(rate)));
+      tr.appendChild(el("td","",found?String(found.stock):"–"));
+      tr.appendChild(el("td","",days===null?"–":dd(days)));
+      tr.appendChild(el("td","",found?money(found.cost):"–"));
+      var s=el("td"),pill=el("span","pill "+cls,st);s.appendChild(pill);tr.appendChild(s);tb.appendChild(tr);
+      if(found&&days<safe){
+        var cand=list.filter(function(x){return x.id!==p.id&&x.cost>0&&x.cost<=found.cost&&rate>0&&x.stock/rate>=safe}).sort(function(a,b){return a.cost-b.cost}).slice(0,3);
+        var box=el("div","box");box.appendChild(el("h3","","Alternativas para "+p.name));
+        if(cand.length){
+          cand.forEach(function(c){box.appendChild(el("p","sub",c.name+" · costo "+money(c.cost)+" ("+(c.cost<found.cost?money(found.cost-c.cost)+" menos":"igual")+") · stock "+c.stock+" · alcanza para "+dd(c.stock/rate)+" días"))});
+          box.appendChild(el("p","sub","Mismo nombre no es el mismo producto. Compara fotos y descripción antes de cambiar."))}
+        else box.appendChild(el("p","sub","No vi otro producto con ese nombre, costo igual o menor y stock suficiente. Prueba con otra palabra del nombre en Dropi."));
+        al.appendChild(box)}}}
+
+  /* Bloque 3: pendientes */
+  async function renderPending(orders,today){
+    var from=iso(addDays(today,-88)),until=iso(addDays(today,1)),pend=[];
+    var a=await fetchOrders(from,until,"PENDIENTE CONFIRMACION");
+    var b=await fetchOrders(from,until,"PENDIENTE");
+    pend=a.concat(b);
+    var tb=$("pen");clear(tb);
+    var hist={};orders.forEach(function(o){if(o.status==="CANCELADO"||BAD[o.status]){var p=String(o.customer_phone||"");hist[p]=(hist[p]||0)+1}});
+    if(!pend.length){$("note3").textContent="No tienes pedidos pendientes por confirmar en este momento.";var tr0=el("tr"),td0=el("td","w","Sin pendientes.");td0.colSpan=4;tr0.appendChild(td0);tb.appendChild(tr0);return}
+    var shown=pend.slice(0,25);
+    $("note3").textContent=shown.length+" pedidos pendientes"+(pend.length>25?" (de "+pend.length+", muestro los primeros 25)":"")+". Verde: despacha. Amarillo: confirma por WhatsApp. Rojo: verifica antes de despachar. Son reglas de partida, no una garantía.";
+    var res=await pool(shown,4,async function(o){
+      var ph=String(o.customer_phone||"").replace(/\D/g,""),score=0,why=[];
+      var h=hist[String(o.customer_phone||"")]||0;
+      if(h===1){score+=2;why.push("tuvo 1 devolución, rechazo o cancelación (+2)")}
+      if(h>=2){score+=4;why.push("tuvo "+h+" devoluciones, rechazos o cancelaciones (+4)")}
+      if(ph.length!==10){score+=1;why.push("teléfono sin 10 dígitos (+1)")}
+      if(ph.length>=7){
+        try{var f=parseFp(await call("get_customer_fingerprint_profile",{phone:ph}));
+          if(f.none||(f.d===0&&f.r===0)||f.r===null)why.push("perfil de Dropi sin datos suficientes");
+          else if(f.r>=50){score+=3;why.push("perfil de Dropi: devolución probable "+Math.round(f.r)+" % (+3)")}
+          else if(f.r>=20){score+=1;why.push("perfil de Dropi: devolución probable "+Math.round(f.r)+" % (+1)")}}
+        catch(e){why.push("no pude consultar el perfil")}}
+      return{id:o.order_id,total:+o.total||0,score:score,why:why}});
+    res.sort(function(x,y){return (y.score||0)-(x.score||0)});
+    res.forEach(function(r){
+      if(r.error)return;
+      var tr=el("tr"),cls=r.score>=5?"r":r.score>=2?"y":"g",lab=r.score>=5?"Rojo":r.score>=2?"Amarillo":"Verde";
+      tr.appendChild(el("td","",String(r.id)));tr.appendChild(el("td","",money(r.total)));
+      var s=el("td");s.appendChild(el("span","pill "+cls,lab+" · "+r.score));tr.appendChild(s);
+      tr.appendChild(el("td","w",r.why.length?r.why.join("; "):"Sin señales de riesgo."));tb.appendChild(tr)})}
+
+  /* Carga */
+  var busy=false;
+  async function run(){
+    if(busy)return;if(!mcp){note("warn","El acceso al MCP aún no está listo. Espera unos segundos y prueba otra vez.");return}busy=true;$("go").disabled=true;clear($("alerts"));
+    var today=new Date(),from=iso(addDays(today,-89)),until=iso(addDays(today,1));
+    try{
+      setStatus("Trayendo tus pedidos de los últimos 90 días…");
+      var orders=await fetchOrders(from,until);
+      $("ps1").hidden=false;renderEff(orders);
+      var stamp="Actualizado "+new Date().toLocaleTimeString("es-CO",{hour:"2-digit",minute:"2-digit"})+" · "+orders.length+" pedidos leídos";
+      $("ps2").hidden=false;$("ps3").hidden=false;
+      try{await renderStock(orders,today)}catch(e){note("warn","Stock: "+errText(e))}
+      try{setStatus("Revisando pedidos pendientes…");await renderPending(orders,today)}catch(e){note("warn","Pendientes: "+errText(e))}
+      setStatus(stamp)
+    }catch(e){setStatus("No se pudo cargar.");note("bad",errText(e))}
+    busy=false;$("go").disabled=false}
+  $("go").onclick=run;
+  ["P","C","F","D","A"].forEach(function(i){$(i).addEventListener("change",function(){if(!$("ps1").hidden&&!busy)setStatus("Cambiaste tus números: pulsa Conectar y actualizar para recalcular.")})});
+
+  /* Disponibilidad del MCP */
+  if(window.claude&&claude.use){claude.use("mcp").then(function(m){mcp=m;if(!m){$("go").disabled=true;note("warn","Este panel necesita abrirse en claude.ai con el conector de Dropi. Aquí no hay acceso al MCP.")}}).catch(function(){$("go").disabled=true;note("warn","No pude activar el acceso al MCP en esta vista.")})}
+  else{$("go").disabled=true;note("warn","Este panel necesita abrirse en claude.ai con el conector de Dropi. Aquí no hay acceso al MCP.")}
+})();
+
+</script>
+<script>
+
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var T=[["nt0","pp","Panel en vivo","Lee tu cuenta de Dropi con el MCP: cuánto entregas, qué producto se te acaba y qué pedidos confirmar."],
+         ["nt1","pc","Calculadora de efectividad","A qué porcentaje de entregas empiezas a perder plata con tus números."],
+         ["nt2","p1","Stock y proveedores","Cuántos días te quedan y si otro proveedor vende lo mismo igual o más barato."],
+         ["nt3","p2","Clientes en riesgo","Marca lo que ves en un pedido y el semáforo dice si despachas, confirmas o verificas."],
+         ["nt4","p3","Rutina del lunes","Un prompt para empezar la semana con todo medido."]];
+  function show(i){T.forEach(function(t,j){$(t[0]).setAttribute("aria-selected",i===j);$(t[1]).hidden=i!==j});
+    $("pt").textContent=T[i][2];$("pd").textContent=T[i][3];}
+  T.forEach(function(t,i){$(t[0]).onclick=function(){show(i)}});
+  [["P","p"],["C","c"],["F","f"],["D","d"],["A","a"]].forEach(function(pr){
+    function sync(a,b){if($(b).value!==$(a).value){$(b).value=$(a).value;$(b).dispatchEvent(new Event("input",{bubbles:true}))}}
+    $(pr[0]).addEventListener("input",function(){sync(pr[0],pr[1])});
+    $(pr[1]).addEventListener("input",function(){sync(pr[1],pr[0])});
+    sync(pr[0],pr[1]);
+  });
+  /* cinta de indicadores */
+  function upd(){
+    $("tk1").textContent=$("n-min").textContent;
+    var S=parseFloat($("S").value)||0,R=parseFloat($("R").value)||0;
+    $("tk2").textContent=R>0?(Math.round(S/R*10)/10).toString().replace(".",",")+" días":"–";
+    var kb=document.querySelector("#kpis .kpi b");
+    $("tk3").textContent=kb?kb.textContent:"–";
+    $("tk3s").textContent=kb?"tu efectividad real en 90 días":"conecta tu cuenta para verlo";
+    var r=document.querySelectorAll("#pen .pill.r").length,y=document.querySelectorAll("#pen .pill.y").length,tot=document.querySelectorAll("#pen .pill").length;
+    $("tk4").textContent=tot?String(r+y):"–";
+    $("tk4s").textContent=tot?(r+" en rojo y "+y+" en amarillo"):"conecta tu cuenta para verlos";
+  }
+  document.addEventListener("input",function(e){
+    if(/^(P|C|F|D|A|S|R|L|p|c|f|d|a)$/.test(e.target.id||"")&&e.isTrusted)document.querySelectorAll("[data-ej]").forEach(function(x){x.hidden=true});
+    setTimeout(upd,0)});
+  ["kpis","pen"].forEach(function(id){new MutationObserver(upd).observe($(id),{childList:true,subtree:true})});
+  document.querySelectorAll("[data-goto]").forEach(function(b){b.onclick=function(){show(+b.getAttribute("data-goto"));window.scrollTo(0,0)}});
+  $("h-go").onclick=function(){show(0);$("go").click();$("pt").scrollIntoView({behavior:"smooth"})};
+  $("h-calc").onclick=function(){show(1);$("pt").scrollIntoView({behavior:"smooth"})};
+  show(0);upd();
+})();
+
+</script>
+</body></html>

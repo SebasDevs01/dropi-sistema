@@ -1,0 +1,375 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panel Dropi</title>
+<meta name="claude:search" content="Dashboard para dropshippers de Dropi conectado al MCP: efectividad de entregas por transportadora y precio, alerta de stock bajo por producto con proveedores alternativos de igual o menor costo, y semáforo de pedidos pendientes con riesgo de cancelación o devolución. No muestra datos de compradores.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: encabezado con botón de conexión, números de partida, y cuatro bloques: resumen de efectividad, stock, pedidos por confirmar y qué es real. */
+:root{
+  --bg:#faf7f4; --surface:#ffffff; --fg:#241d18; --muted:#6f645b; --line:#e7dfd7;
+  --accent:#d9480f; --accent-soft:#fbe6dc; --on-accent:#ffffff;
+  --good:#2b8a3e; --bad:#c92a2a; --warn:#a96a00; --good-soft:#e3f3e6; --bad-soft:#fbe4e4; --warn-soft:#fbf0d9; --track:#efe8e1;
+  --f-head:'Space Grotesk','Helvetica Neue',Arial,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#17120f; --surface:#211a16; --fg:#f3ece6; --muted:#a99c91; --line:#362c26;
+  --accent:#ff7a2f; --accent-soft:#3a2418; --on-accent:#1a0f08;
+  --good:#6fcf7f; --bad:#ff7b7b; --warn:#e8b04a; --good-soft:#1d3322; --bad-soft:#3b1f1f; --warn-soft:#3a2f17; --track:#2c241f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17120f; --surface:#211a16; --fg:#f3ece6; --muted:#a99c91; --line:#362c26;
+  --accent:#ff7a2f; --accent-soft:#3a2418; --on-accent:#1a0f08;
+  --good:#6fcf7f; --bad:#ff7b7b; --warn:#e8b04a; --good-soft:#1d3322; --bad-soft:#3b1f1f; --warn-soft:#3a2f17; --track:#2c241f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 56px}
+main{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+h1,h2,h3{font-family:var(--f-head);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:20px;font-weight:700} h3{font-size:15px;font-weight:700}
+p{margin:0}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.lead{color:var(--muted);font-size:16px;max-width:68ch}
+header{display:flex;flex-direction:column;gap:12px}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button.cta{font:inherit;font-size:14px;font-weight:600;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:11px 18px;cursor:pointer}
+button.cta[disabled]{opacity:.6;cursor:progress}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.status{font-size:13px;color:var(--muted)}
+.msg{border-radius:12px;padding:12px 14px;border:1px solid var(--line);background:var(--surface);font-size:14px}
+.msg.bad{background:var(--bad-soft);border-color:var(--bad)} .msg.warn{background:var(--warn-soft);border-color:var(--warn)}
+.sec{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sub{color:var(--muted);max-width:68ch;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-family:var(--f-head);font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.kpi.g b{color:var(--good)} .kpi.r b{color:var(--bad)} .kpi.y b{color:var(--warn)}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.box{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:10px;min-width:0}
+.br{display:grid;grid-template-columns:minmax(90px,130px) 1fr auto;gap:10px;align-items:center;font-size:13.5px}
+.br .t{height:12px;background:var(--track);border-radius:3px;position:relative}
+.br .t i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.br .t u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--fg);opacity:.7}
+.br small{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.w{white-space:normal;text-align:left}
+th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+.pill.g{background:var(--good-soft);color:var(--good)} .pill.y{background:var(--warn-soft);color:var(--warn)} .pill.r{background:var(--bad-soft);color:var(--bad)} .pill.n{background:var(--track);color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row5{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:12px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12.5px;font-weight:600}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px}
+.inp input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:inherit;font-size:15px;padding:9px 0;outline:0}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:14px}
+ul b{color:var(--fg);font-weight:600}
+footer{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+</style></head><body>
+
+<main>
+<header>
+  <span class="eyebrow">Para dropshippers · Hackatón by Dropi</span>
+  <h1>Tu operación en un solo panel</h1>
+  <p class="lead">Conecta el MCP de Dropi y el panel trae tus pedidos de los últimos 90 días: cuánto entregas, qué producto se te acaba y qué pedidos pendientes conviene confirmar antes de despachar. Solo lee. No crea, cancela ni cambia pedidos y no muestra datos de compradores.</p>
+  <div class="bar">
+    <button class="cta" id="go" type="button">Conectar y actualizar</button>
+    <span class="status" id="status" aria-live="polite">Aún no has cargado datos.</span>
+  </div>
+  <div id="alerts"></div>
+  <details class="panel">
+    <summary>Tus números (para la efectividad mínima y el stock)</summary>
+    <div class="row5">
+      <div class="field"><label for="P">Precio de venta</label><div class="inp"><input id="P" type="number" min="0" step="1000" value="65000"></div></div>
+      <div class="field"><label for="C">Costo del producto</label><div class="inp"><input id="C" type="number" min="0" step="1000" value="30000"></div></div>
+      <div class="field"><label for="F">Flete</label><div class="inp"><input id="F" type="number" min="0" step="500" value="15000"></div></div>
+      <div class="field"><label for="D">Flete extra si devuelven</label><div class="inp"><input id="D" type="number" min="0" step="500" value="15000"></div></div>
+      <div class="field"><label for="A">Publicidad por pedido</label><div class="inp"><input id="A" type="number" min="0" step="500" value="6000"></div></div>
+      <div class="field"><label for="L">Días que tarda tu proveedor en reponer</label><div class="inp"><input id="L" type="number" min="0" value="4"></div></div>
+    </div>
+  </details>
+</header>
+
+<section class="sec" id="s1" hidden>
+  <h2>1. Cuánto entregas</h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="split">
+    <div class="box"><h3>Por transportadora</h3><div id="bycar"></div></div>
+    <div class="box"><h3>Por rango de precio</h3><div id="byband"></div></div>
+  </div>
+  <p class="sub" id="note1"></p>
+</section>
+
+<section class="sec" id="s2" hidden>
+  <h2>2. Qué producto se te acaba</h2>
+  <p class="sub">Tomo los productos que más vendiste en los últimos 30 días, miro su stock en Dropi y calculo cuántos días te quedan. Si te alcanza para menos de lo que tarda la reposición más 3 días, busco el mismo nombre en otros proveedores.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Producto</th><th>Pedidos por día</th><th>Stock</th><th>Días de stock</th><th>Costo</th><th>Estado</th></tr></thead>
+    <tbody id="stk"></tbody>
+  </table></div>
+  <div id="alts"></div>
+</section>
+
+<section class="sec" id="s3" hidden>
+  <h2>3. Pedidos pendientes por confirmar</h2>
+  <p class="sub" id="note3"></p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Pedido</th><th>Valor</th><th>Semáforo</th><th>Por qué</th></tr></thead>
+    <tbody id="pen"></tbody>
+  </table></div>
+</section>
+
+<section class="sec">
+  <h2>Qué es real y qué falta verificar</h2>
+  <div class="split">
+    <div class="box"><h3>Real</h3>
+      <ul><li>Lee con tu cuenta y tu sesión: <b>list_orders</b>, <b>get_order</b>, <b>list_products</b> y <b>get_customer_fingerprint_profile</b>. Nada más.</li>
+      <li>Probé esas cuatro herramientas con la cuenta del autor el 10 de diciembre de 2026.</li>
+      <li>Efectividad = entregados ÷ (entregados + devoluciones + rechazados). Los cancelados no cuentan.</li>
+      <li>Los teléfonos se usan solo en memoria para consultar el perfil y no se muestran ni se guardan.</li></ul></div>
+    <div class="box"><h3>Falta verificar</h3>
+      <ul><li>Este panel no lo he abierto aún con el conector activo dentro de claude.ai: si falla un bloque, el resto sigue y te dice el motivo.</li>
+      <li>El semáforo de pendientes usa reglas de partida, no un modelo entrenado. No hay pendientes en mi cuenta para probarlo en vivo.</li>
+      <li>Un nombre parecido en otro proveedor no prueba que sea el mismo producto: compara fotos y descripción.</li>
+      <li>Por límites de uso, mira como máximo 40 pedidos, 6 productos y 25 pendientes por carga.</li></ul></div>
+  </div>
+</section>
+
+<footer>Panel Dropi no guarda tus datos. Cada carga consulta tu cuenta de nuevo.</footer>
+</main>
+
+<script>
+(function(){
+  var SERVER="Dropi MCP";
+  var $=function(i){return document.getElementById(i)};
+  var mcp=null;
+  function n(id){var v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:0}
+  function money(v){return "$"+Math.round(v).toLocaleString("es-CO")}
+  function pct(v){return (Math.round(v*10)/10).toString().replace(".",",")+" %"}
+  function dd(v){return (Math.round(v*10)/10).toString().replace(".",",")}
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+  function clear(x){while(x.firstChild)x.removeChild(x.firstChild)}
+  function setStatus(t){$("status").textContent=t}
+  function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+  function addDays(d,k){var x=new Date(d.getTime());x.setDate(x.getDate()+k);return x}
+
+  /* Mensajes de error por código */
+  function errText(e){
+    var c=e&&e.code;
+    if(c==="server_not_connected")return "No encuentro el conector de Dropi. Revisa en claude.ai, Configuración, Conectores, que \"Dropi MCP\" esté agregado y conectado.";
+    if(c==="needs_reauth")return "La sesión del conector de Dropi venció. Reconéctalo en claude.ai, Configuración, Conectores.";
+    if(c==="not_in_manifest"||c==="consent_required")return "No diste permiso a este panel para usar el conector de Dropi. Ábrelo de nuevo y acepta.";
+    if(c==="approval_required")return "Falta tu aprobación para esta consulta. Pulsa el botón otra vez y acepta.";
+    if(c==="blocked_by_policy")return "Esta herramienta no está disponible para tu cuenta.";
+    if(c==="response_too_large")return "La respuesta fue demasiado grande. Prueba de nuevo.";
+    if(c==="tool_error")return "Dropi devolvió un error: "+String((e&&e.message)||"").slice(0,160);
+    if(c==="server_unavailable"||c==="upstream_error"||c==="rate_limited")return "Dropi no respondió. Prueba de nuevo en un momento.";
+    return "No pude consultar Dropi ("+(c||"error")+").";
+  }
+  function note(kind,t){var d=el("div","msg "+kind,t);$("alerts").appendChild(d)}
+
+  /* Llamadas y lectura de respuestas */
+  function call(tool,input){return mcp.callTool(SERVER,tool,input,{cache:false})}
+  function textOf(r){
+    var t=(r.content||[]).filter(function(b){return b&&b.type==="text"}).map(function(b){return b.text}).join("\n");
+    if(!t&&typeof r.payload==="string")t=r.payload;
+    return t||"";
+  }
+  function csv(line){
+    var out=[],cur="",q=false;
+    for(var i=0;i<line.length;i++){var ch=line[i];
+      if(q){if(ch==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+      else if(ch==='"')q=true; else if(ch===","){out.push(cur);cur=""} else cur+=ch}
+    out.push(cur);return out}
+  function tableRows(r,key){
+    var s=r.structuredContent;
+    if(s&&Array.isArray(s[key||"items"]))return s[key||"items"];
+    if(r.payload&&typeof r.payload==="object"&&Array.isArray(r.payload[key||"items"]))return r.payload[key||"items"];
+    var lines=textOf(r).split("\n"),rows=[];
+    for(var i=0;i<lines.length;i++){
+      var m=/^items\[\d+\]\{([^}]*)\}:/.exec(lines[i]);
+      if(!m)continue;
+      var cols=m[1].split(",");
+      for(var j=i+1;j<lines.length&&/^\s+\S/.test(lines[j]);j++){
+        var f=csv(lines[j].trim()),o={};
+        cols.forEach(function(c,k){o[c]=f[k]});rows.push(o)}
+      break}
+    return rows}
+  async function fetchOrders(from,until,status){
+    var all=[],start=0;
+    for(var g=0;g<30;g++){
+      var inp={from:from,until:until,result_number:100,start:start};
+      if(status)inp.status=status;
+      var r=await call("list_orders",inp),rows=tableRows(r);
+      all=all.concat(rows);
+      if(rows.length<100)break;
+      start+=100}
+    return all}
+  function parseOrderItems(r){
+    var s=r.structuredContent&&r.structuredContent.items;
+    if(Array.isArray(s))return s.map(function(x){return{id:String(x.product_id),name:String(x.product_name||x.name||""),qty:+x.qty||1}});
+    var lines=textOf(r).split("\n"),out=[];
+    for(var i=0;i<lines.length;i++){
+      var m=/^items\[\d+\]\{([^}]*)\}:/.exec(lines[i]);
+      if(!m)continue;var cols=m[1].split(",");
+      for(var j=i+1;j<lines.length&&/^\s+\S/.test(lines[j]);j++){
+        var f=csv(lines[j].trim()),o={};cols.forEach(function(c,k){o[c]=f[k]});
+        out.push({id:String(o.product_id),name:String(o.product_name||""),qty:+o.qty||1})}
+      break}
+    return out}
+  function parseProducts(r){
+    var s=r.structuredContent&&r.structuredContent.items;
+    if(Array.isArray(s))return s.map(function(x){
+      var vs=0;(x.variations||[]).forEach(function(v){vs+=+v.stock||0});
+      return{id:String(x.id),name:String(x.name||""),cost:+x.sale_price||0,stock:Math.max(+x.stock||0,vs),sup:x.supplier_id}});
+    var t=textOf(r),parts=t.split(/^\s+- id:\s*/m).slice(1);
+    return parts.map(function(p){
+      var id=(/^(\d+)/.exec(p)||[])[1],nm=(/^\s+name:\s*(.*)$/m.exec(p)||[])[1]||"",
+          pr=+((/^\s+sale_price:\s*(\d+)/m.exec(p)||[])[1]||0),
+          top=+((/^\s{4}stock:\s*(\d+)/m.exec(p)||[])[1]||0),
+          sup=(/^\s+supplier_id:\s*(\d+)/m.exec(p)||[])[1],vs=0,
+          vi=p.indexOf("variations");
+      if(vi>=0){var re=/stock:\s*(\d+)/g,m,seg=p.slice(vi);while((m=re.exec(seg)))vs+=+m[1]}
+      return{id:String(id),name:nm.replace(/^"|"$/g,""),cost:pr,stock:Math.max(top,vs),sup:sup}})}
+  function parseFp(r){
+    var s=r.structuredContent||(r.payload&&typeof r.payload==="object"?r.payload:null),t=textOf(r);
+    function g(k){if(s&&s[k]!==undefined)return +s[k];var m=new RegExp(k+":\\s*\"?([\\d.]+)").exec(t);return m?+m[1]:null}
+    return{d:g("delivery_probability"),r:g("return_probability"),none:/No se encontr/i.test(t)}}
+  async function pool(items,k,fn){
+    var out=new Array(items.length),i=0;
+    async function w(){while(i<items.length){var j=i++;try{out[j]=await fn(items[j],j)}catch(e){out[j]={error:e}}}}
+    var ws=[];for(var x=0;x<k;x++)ws.push(w());await Promise.all(ws);return out}
+
+  /* Bloque 1: efectividad */
+  var OK="ENTREGADO",BAD={"DEVOLUCION":1,"RECHAZADO":1};
+  function eff(rows){var e=0,b=0;rows.forEach(function(o){if(o.status===OK)e++;else if(BAD[o.status])b++});return{e:e,b:b,t:e+b,v:e+b?e/(e+b)*100:null}}
+  function barRow(parent,label,e,minPct){
+    var row=el("div","br"),tr=el("div","t"),i=el("i"),v=e.v;
+    row.appendChild(el("span","",label));
+    i.style.width=(v===null?0:v)+"%";
+    i.style.background="var(--"+(v===null?"muted":v>=minPct?"good":"bad")+")";
+    tr.appendChild(i);
+    if(minPct<=100){var u=el("u");u.style.left=minPct+"%";tr.appendChild(u)}
+    row.appendChild(tr);
+    row.appendChild(el("small","",v===null?"sin datos":pct(v)+" · "+e.e+" de "+e.t));
+    parent.appendChild(row)}
+  function renderEff(orders){
+    var P=n("P"),C=n("C"),F=n("F"),D=n("D"),A=n("A"),den=P-C+D,minE=den>0?(F+D+A)/den*100:101;
+    var all=eff(orders),canc=orders.filter(function(o){return o.status==="CANCELADO"}).length;
+    var k=$("kpis");clear(k);
+    function kp(cls,big,small){var d=el("div","kpi "+cls);d.appendChild(el("b","",big));d.appendChild(el("span","",small));k.appendChild(d)}
+    kp(all.v===null?"":(all.v>=minE?"g":"r"),all.v===null?"–":pct(all.v),"efectividad en 90 días");
+    kp("",String(all.t),"pedidos cerrados");
+    kp("g",String(all.e),"entregados");
+    kp(all.b?"r":"",String(all.b),"devueltos o rechazados");
+    kp("",String(canc),"cancelados (no cuentan)");
+    kp("",minE<=100?pct(minE):"–","efectividad mínima para no perder");
+    var by={};orders.forEach(function(o){var c=o.shipping_company||"Sin transportadora";(by[c]=by[c]||[]).push(o)});
+    var bc=$("bycar");clear(bc);
+    Object.keys(by).map(function(c){return[c,eff(by[c])]}).filter(function(x){return x[1].t>0}).sort(function(a,b){return b[1].t-a[1].t}).forEach(function(x){barRow(bc,x[0],x[1],minE)});
+    if(!bc.firstChild)bc.appendChild(el("p","sub","Sin pedidos cerrados en el período."));
+    var bands=[["Hasta $50.000",0,50000],["$50.000 a $80.000",50000,80000],["Más de $80.000",80000,1e12]],bb=$("byband");clear(bb);
+    bands.forEach(function(b){var rs=orders.filter(function(o){var t=+o.total||0;return t>b[1]&&t<=b[2]||(b[1]===0&&t<=b[2])});barRow(bb,b[0],eff(rs),minE)});
+    $("note1").textContent="La línea punteada es tu efectividad mínima con los números de arriba. Con menos de 10 pedidos cerrados, un grupo no dice mucho."}
+
+  /* Bloque 2: stock */
+  function mainWord(name){
+    var w=name.normalize("NFD").replace(/[̀-ͯ]/g,"").split(/[^A-Za-z0-9]+/).filter(function(x){return x.length>=4});
+    w.sort(function(a,b){return b.length-a.length});return w[0]||""}
+  async function renderStock(orders,today){
+    var L=n("L"),safe=L+3,since=iso(addDays(today,-30));
+    var recent=orders.filter(function(o){return o.status!=="CANCELADO"&&String(o.created_at||"").slice(0,10)>=since}).slice(0,40);
+    var details=await pool(recent,4,async function(o){return parseOrderItems(await call("get_order",{id:String(o.order_id)}))});
+    var prod={};
+    details.forEach(function(its){if(!its||its.error)return;its.forEach(function(it){var p=prod[it.id]||(prod[it.id]={id:it.id,name:it.name,qty:0});p.qty+=it.qty})});
+    var top=Object.keys(prod).map(function(k){return prod[k]}).sort(function(a,b){return b.qty-a.qty}).slice(0,6);
+    var tb=$("stk"),al=$("alts");clear(tb);clear(al);
+    if(!top.length){var tr0=el("tr"),td0=el("td","w","No hay ventas en los últimos 30 días para calcular.");td0.colSpan=6;tr0.appendChild(td0);tb.appendChild(tr0);return}
+    var span=Math.max(1,Math.min(30,recent.length?30:1));
+    for(var i=0;i<top.length;i++){
+      var p=top[i],rate=p.qty/span,w=mainWord(p.name),found=null,list=[];
+      setStatus("Revisando stock: "+(i+1)+" de "+top.length+"…");
+      try{if(w){list=parseProducts(await call("list_products",{search:w,get_stock:true,page_size:100}));
+        found=list.filter(function(x){return x.id===p.id})[0]||null}}catch(e){}
+      var tr=el("tr"),days=found&&rate>0?found.stock/rate:null,st,cls;
+      if(!found){st="No aparece en el listado";cls="n"}
+      else if(days<L){st="Rojo: se acaba antes de reponer";cls="r"}
+      else if(days<safe){st="Amarillo: vas justo";cls="y"}
+      else{st="Verde";cls="g"}
+      tr.appendChild(el("td","",p.name));
+      tr.appendChild(el("td","",dd(rate)));
+      tr.appendChild(el("td","",found?String(found.stock):"–"));
+      tr.appendChild(el("td","",days===null?"–":dd(days)));
+      tr.appendChild(el("td","",found?money(found.cost):"–"));
+      var s=el("td"),pill=el("span","pill "+cls,st);s.appendChild(pill);tr.appendChild(s);tb.appendChild(tr);
+      if(found&&days<safe){
+        var cand=list.filter(function(x){return x.id!==p.id&&x.cost>0&&x.cost<=found.cost&&rate>0&&x.stock/rate>=safe}).sort(function(a,b){return a.cost-b.cost}).slice(0,3);
+        var box=el("div","box");box.appendChild(el("h3","","Alternativas para "+p.name));
+        if(cand.length){
+          cand.forEach(function(c){box.appendChild(el("p","sub",c.name+" · costo "+money(c.cost)+" ("+(c.cost<found.cost?money(found.cost-c.cost)+" menos":"igual")+") · stock "+c.stock+" · alcanza para "+dd(c.stock/rate)+" días"))});
+          box.appendChild(el("p","sub","Mismo nombre no es el mismo producto. Compara fotos y descripción antes de cambiar."))}
+        else box.appendChild(el("p","sub","No vi otro producto con ese nombre, costo igual o menor y stock suficiente. Prueba con otra palabra del nombre en Dropi."));
+        al.appendChild(box)}}}
+
+  /* Bloque 3: pendientes */
+  async function renderPending(orders,today){
+    var from=iso(addDays(today,-88)),until=iso(addDays(today,1)),pend=[];
+    var a=await fetchOrders(from,until,"PENDIENTE CONFIRMACION");
+    var b=await fetchOrders(from,until,"PENDIENTE");
+    pend=a.concat(b);
+    var tb=$("pen");clear(tb);
+    var hist={};orders.forEach(function(o){if(o.status==="CANCELADO"||BAD[o.status]){var p=String(o.customer_phone||"");hist[p]=(hist[p]||0)+1}});
+    if(!pend.length){$("note3").textContent="No tienes pedidos pendientes por confirmar en este momento.";var tr0=el("tr"),td0=el("td","w","Sin pendientes.");td0.colSpan=4;tr0.appendChild(td0);tb.appendChild(tr0);return}
+    var shown=pend.slice(0,25);
+    $("note3").textContent=shown.length+" pedidos pendientes"+(pend.length>25?" (de "+pend.length+", muestro los primeros 25)":"")+". Verde: despacha. Amarillo: confirma por WhatsApp. Rojo: verifica antes de despachar. Son reglas de partida, no una garantía.";
+    var res=await pool(shown,4,async function(o){
+      var ph=String(o.customer_phone||"").replace(/\D/g,""),score=0,why=[];
+      var h=hist[String(o.customer_phone||"")]||0;
+      if(h===1){score+=2;why.push("tuvo 1 devolución, rechazo o cancelación (+2)")}
+      if(h>=2){score+=4;why.push("tuvo "+h+" devoluciones, rechazos o cancelaciones (+4)")}
+      if(ph.length!==10){score+=1;why.push("teléfono sin 10 dígitos (+1)")}
+      if(ph.length>=7){
+        try{var f=parseFp(await call("get_customer_fingerprint_profile",{phone:ph}));
+          if(f.none||(f.d===0&&f.r===0)||f.r===null)why.push("perfil de Dropi sin datos suficientes");
+          else if(f.r>=50){score+=3;why.push("perfil de Dropi: devolución probable "+Math.round(f.r)+" % (+3)")}
+          else if(f.r>=20){score+=1;why.push("perfil de Dropi: devolución probable "+Math.round(f.r)+" % (+1)")}}
+        catch(e){why.push("no pude consultar el perfil")}}
+      return{id:o.order_id,total:+o.total||0,score:score,why:why}});
+    res.sort(function(x,y){return (y.score||0)-(x.score||0)});
+    res.forEach(function(r){
+      if(r.error)return;
+      var tr=el("tr"),cls=r.score>=5?"r":r.score>=2?"y":"g",lab=r.score>=5?"Rojo":r.score>=2?"Amarillo":"Verde";
+      tr.appendChild(el("td","",String(r.id)));tr.appendChild(el("td","",money(r.total)));
+      var s=el("td");s.appendChild(el("span","pill "+cls,lab+" · "+r.score));tr.appendChild(s);
+      tr.appendChild(el("td","w",r.why.length?r.why.join("; "):"Sin señales de riesgo."));tb.appendChild(tr)})}
+
+  /* Carga */
+  var busy=false;
+  async function run(){
+    if(busy)return;if(!mcp){note("warn","El acceso al MCP aún no está listo. Espera unos segundos y prueba otra vez.");return}busy=true;$("go").disabled=true;clear($("alerts"));
+    var today=new Date(),from=iso(addDays(today,-89)),until=iso(addDays(today,1));
+    try{
+      setStatus("Trayendo tus pedidos de los últimos 90 días…");
+      var orders=await fetchOrders(from,until);
+      $("s1").hidden=false;renderEff(orders);
+      var stamp="Actualizado "+new Date().toLocaleTimeString("es-CO",{hour:"2-digit",minute:"2-digit"})+" · "+orders.length+" pedidos leídos";
+      $("s2").hidden=false;$("s3").hidden=false;
+      try{await renderStock(orders,today)}catch(e){note("warn","Stock: "+errText(e))}
+      try{setStatus("Revisando pedidos pendientes…");await renderPending(orders,today)}catch(e){note("warn","Pendientes: "+errText(e))}
+      setStatus(stamp)
+    }catch(e){setStatus("No se pudo cargar.");note("bad",errText(e))}
+    busy=false;$("go").disabled=false}
+  $("go").onclick=run;
+  ["P","C","F","D","A"].forEach(function(i){$(i).addEventListener("change",function(){if(!$("s1").hidden&&!busy)setStatus("Cambiaste tus números: pulsa Conectar y actualizar para recalcular.")})});
+
+  /* Disponibilidad del MCP */
+  if(window.claude&&claude.use){claude.use("mcp").then(function(m){mcp=m;if(!m){$("go").disabled=true;note("warn","Este panel necesita abrirse en claude.ai con el conector de Dropi. Aquí no hay acceso al MCP.")}}).catch(function(){$("go").disabled=true;note("warn","No pude activar el acceso al MCP en esta vista.")})}
+  else{$("go").disabled=true;note("warn","Este panel necesita abrirse en claude.ai con el conector de Dropi. Aquí no hay acceso al MCP.")}
+})();
+</script>
+</body></html>

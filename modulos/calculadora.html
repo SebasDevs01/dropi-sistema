@@ -1,0 +1,265 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calculadora de efectividad</title>
+<meta name="claude:search" content="Calculadora para dropshippers de Dropi con pago contra entrega. Con precio de venta, costo del proveedor, fletes y publicidad calcula la efectividad de entrega mínima para no perder plata y la ganancia por cada 100 pedidos, con una gráfica. Incluye referencias de una cuenta real, un prompt para revisar tu cuenta con el MCP de Dropi y una lista de revisión antes de lanzar un producto.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: encabezado, calculadora en dos columnas (datos a la izquierda, resultado y gráfica a la derecha; en celular se apilan), luego referencias, prompt MCP y lista de revisión. */
+:root{
+  --bg:#faf7f4; --surface:#ffffff; --fg:#241d18; --muted:#6f645b; --line:#e7dfd7;
+  --accent:#d9480f; --accent-soft:#fbe6dc; --on-accent:#ffffff;
+  --good:#2b8a3e; --bad:#c92a2a; --good-soft:#e3f3e6; --bad-soft:#fbe4e4;
+  --f-head:'Space Grotesk','Helvetica Neue',Arial,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#17120f; --surface:#211a16; --fg:#f3ece6; --muted:#a99c91; --line:#362c26;
+  --accent:#ff7a2f; --accent-soft:#3a2418; --on-accent:#1a0f08;
+  --good:#6fcf7f; --bad:#ff7b7b; --good-soft:#1d3322; --bad-soft:#3b1f1f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17120f; --surface:#211a16; --fg:#f3ece6; --muted:#a99c91; --line:#362c26;
+  --accent:#ff7a2f; --accent-soft:#3a2418; --on-accent:#1a0f08;
+  --good:#6fcf7f; --bad:#ff7b7b; --good-soft:#1d3322; --bad-soft:#3b1f1f; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 56px}
+main{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{font-family:var(--f-head);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:21px;font-weight:700}
+h3{font-size:15px;font-weight:700}
+p{margin:0}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.lead{color:var(--muted);font-size:16px;max-width:66ch}
+header{display:flex;flex-direction:column;gap:12px}
+.sec{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sub{color:var(--muted);max-width:66ch}
+.legend{font-size:12.5px;color:var(--muted)}
+
+.calc{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:13px;font-weight:600}
+.field small{font-size:12px;color:var(--muted);font-weight:400}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px}
+.inp span{color:var(--muted);font-size:14px;padding-right:6px}
+.inp input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:inherit;font-size:16px;font-variant-numeric:tabular-nums;padding:9px 0;outline:0}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.rng{display:flex;flex-direction:column;gap:8px}
+.rng-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rng-top b{font-family:var(--f-head);font-size:26px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12px;font-weight:500;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.ex{font-size:12px;color:var(--muted)}
+
+.verdict{border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.verdict.ok{background:var(--good-soft);border:1px solid var(--good)}
+.verdict.no{background:var(--bad-soft);border:1px solid var(--bad)}
+.verdict .big{font-family:var(--f-head);font-size:clamp(20px,3.4vw,26px);font-weight:700;line-height:1.2;text-wrap:balance}
+.verdict.ok .big{color:var(--good)} .verdict.no .big{color:var(--bad)}
+.verdict p{font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.num{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.num .v{font-family:var(--f-head);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.num .l{font-size:12.5px;color:var(--muted)}
+.num.key .v{color:var(--accent)}
+.chartbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 14px 8px}
+.chartbox h3{margin-bottom:4px}
+svg{display:block;width:100%;height:auto}
+.tx{fill:var(--muted);font-size:11px;font-family:var(--f-body)}
+.tx.b{fill:var(--fg);font-weight:600}
+.grid{stroke:var(--line);stroke-width:1}
+.zero{stroke:var(--fg);stroke-width:1.2;opacity:.6}
+.line{stroke:var(--accent);stroke-width:2.5;fill:none}
+.be{stroke:var(--fg);stroke-width:1.5;stroke-dasharray:4 3;opacity:.7}
+.dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.box{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:8px;min-width:0}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+.prompt{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+button.cta{font:inherit;font-size:13px;font-weight:600;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:9px 14px;cursor:pointer;align-self:flex-start}
+button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.check{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.check li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.check input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px}
+.check b{display:block;font-size:14px}
+.check span{color:var(--muted);font-size:13.5px}
+footer{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+</style></head><body>
+
+<main>
+<header>
+  <span class="eyebrow">Para dropshippers nuevos · Hackatón by Dropi</span>
+  <h1>¿A qué efectividad de entrega empiezas a perder plata?</h1>
+  <p class="lead">En pago contra entrega, cada pedido devuelto cuesta flete y no deja nada. Pon los números de tu producto y mira cuántos pedidos de cada 100 tienen que llegar para que el negocio valga la pena.</p>
+</header>
+
+<section class="calc" aria-label="Calculadora">
+  <div class="panel">
+    <h3>Los números de tu producto</h3>
+    <div class="field"><label for="p">Precio de venta al cliente</label>
+      <div class="inp"><span>$</span><input id="p" type="number" inputmode="numeric" min="0" step="1000" value="65000"></div></div>
+    <div class="field"><label for="c">Precio del proveedor</label>
+      <div class="inp"><span>$</span><input id="c" type="number" inputmode="numeric" min="0" step="1000" value="30000"></div></div>
+    <div class="field"><label for="f">Flete del envío</label>
+      <div class="inp"><span>$</span><input id="f" type="number" inputmode="numeric" min="0" step="500" value="15000"></div></div>
+    <div class="field"><label for="d">Flete extra si lo devuelven <small>(revísalo en tu Dropi)</small></label>
+      <div class="inp"><span>$</span><input id="d" type="number" inputmode="numeric" min="0" step="500" value="15000"></div></div>
+    <div class="field"><label for="a">Publicidad por pedido despachado</label>
+      <div class="inp"><span>$</span><input id="a" type="number" inputmode="numeric" min="0" step="500" value="6000"></div></div>
+    <p class="ex">Los valores iniciales son un ejemplo. Cámbialos por los de tu producto.</p>
+    <div class="rng">
+      <div class="rng-top"><label for="e" style="font-size:13px;font-weight:600">Efectividad que esperas</label><b id="eout">80 %</b></div>
+      <input id="e" type="range" min="50" max="100" step="1" value="80">
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+    <div class="verdict ok" id="verdict" aria-live="polite"><div class="big" id="vbig"></div><p id="vsub"></p></div>
+    <div class="nums">
+      <div class="num key"><div class="v" id="n-min">–</div><div class="l">Efectividad mínima para no perder</div></div>
+      <div class="num"><div class="v" id="n-win">–</div><div class="l">Ganas por cada pedido entregado</div></div>
+      <div class="num"><div class="v" id="n-loss">–</div><div class="l">Pierdes por cada pedido devuelto</div></div>
+      <div class="num"><div class="v" id="n-100">–</div><div class="l">Resultado por cada 100 pedidos</div></div>
+    </div>
+    <div class="chartbox">
+      <h3>Resultado por cada 100 pedidos según tu efectividad</h3>
+      <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Gráfica de resultado por cada 100 pedidos"></svg>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Qué efectividad tuve yo</h2>
+  <p class="sub">Estos son los resultados de mi cuenta real de Dropi (110 pedidos, abril de 2025 a diciembre de 2026, leídos con el MCP). Revisé el producto y el estado de los 89 pedidos cerrados. Toca un valor para probarlo en la calculadora. Es una sola cuenta y una muestra pequeña, úsalo como referencia, no como promesa.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Grupo de pedidos</th><th>Cerrados</th><th>Efectividad</th><th>Muestra</th><th></th></tr></thead>
+    <tbody id="bench"></tbody>
+  </table></div>
+  <p class="legend">Efectividad = entregados ÷ (entregados + devoluciones + rechazados). No cuenta los cancelados.</p>
+</section>
+
+<section class="sec">
+  <h2>Mide tu efectividad real con el MCP</h2>
+  <p class="sub">La calculadora trabaja con tus supuestos. Para saber cómo vas de verdad, conecta el MCP de Dropi a Claude y pega este prompt. Ya lleva tu efectividad mínima según los números de arriba.</p>
+  <div class="prompt" id="prompt"></div>
+  <button type="button" class="cta" id="copy">Copiar prompt</button>
+</section>
+
+<section class="sec">
+  <h2>Antes de lanzar un producto</h2>
+  <ul class="check">
+    <li><input type="checkbox" id="k1"><label for="k1"><b>Calcula tu efectividad mínima</b><span>Si ya sabes que necesitas 85 % para no perder y tus pedidos suelen cerrar en 75 %, cambia el precio o el producto antes de pautar.</span></label></li>
+    <li><input type="checkbox" id="k2"><label for="k2"><b>Confirma antes de despachar los productos que más se devuelven</b><span>En mi cuenta, los perfumes de feromonas entregaron 67 % (18 de 27) y el antihongos 91 % (10 de 11). Una confirmación por WhatsApp antes de despachar es la primera prueba que haría con los productos flojos.</span></label></li>
+    <li><input type="checkbox" id="k3"><label for="k3"><b>No recrees pedidos con otra transportadora sin revisar</b><span>En 2025 cancelé 19 de 55 pedidos, varios repetían cliente y ciudad. Revisa si el pedido ya existe antes de crear otro.</span></label></li>
+    <li><input type="checkbox" id="k4"><label for="k4"><b>Mide por producto, transportadora y precio cada semana</b><span>Una transportadora entregó 2 de 6 pedidos cerrados y no lo noté a tiempo. El prompt de arriba te lo muestra en un minuto.</span></label></li>
+    <li><input type="checkbox" id="k5"><label for="k5"><b>Mira solo pedidos cerrados</b><span>Un pedido en camino todavía no es ni entrega ni devolución. Medir con él distorsiona tu porcentaje.</span></label></li>
+  </ul>
+</section>
+
+<footer>La calculadora solo hace cuentas con lo que escribes. No se conecta a tu cuenta ni guarda datos de compradores. Referencias de la cuenta del autor hasta el 9 de diciembre de 2026.</footer>
+</main>
+
+<script>
+(function(){
+  var ids=["p","c","f","d","a","e"], $=function(i){return document.getElementById(i)};
+  var KEY="dropi-calc-v1";
+  var bench=[
+    ["Todos mis pedidos",89,79.8,"71 de 89"],
+    ["Antihongos x2 (mi producto más estable)",11,90.9,"10 de 11"],["Perfumes de feromonas (3 productos)",27,66.7,"18 de 27"],["Ollas de 13 piezas",6,66.7,"4 de 6"],["Recoge en oficina de la transportadora",25,88,"22 de 25"],["Entrega a domicilio (sin Futura)",51,80.4,"41 de 51"],["Hasta 50 mil (sin Futura)",17,94.1,"16 de 17"],
+    ["De 50 a 80 mil (sin Futura)",43,72.1,"31 de 43"],
+    ["Más de 80 mil (sin Futura)",16,100,"16 de 16"],
+    ["Mis primeros pedidos (abr–may 2025)",9,66.7,"6 de 9"]
+  ];
+  function num(id){var v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:0}
+  function money(v){var s=Math.round(Math.abs(v)).toLocaleString("es-CO");return (v<0?"-$":"$")+s}
+  function k(v){var a=Math.abs(v),s=a>=1e6?(a/1e6).toFixed(1).replace(".",",")+" M":Math.round(a/1000)+" mil";return (v<0?"-$":"$")+s}
+  function pct(v){return (Math.round(v*10)/10).toString().replace(".",",")+" %"}
+  function calc(){
+    var P=num("p"),C=num("c"),F=num("f"),D=num("d"),A=num("a"),e=num("e")/100;
+    var win=P-C-F, loss=F+D, den=P-C+D;
+    var beRaw=den>0?(F+D+A)/den:Infinity;
+    return {P:P,C:C,F:F,D:D,A:A,e:e,win:win,loss:loss,be:beRaw,profit:function(x){return 100*(x*win-(1-x)*loss-A)}};
+  }
+  function render(){
+    var m=calc(), r=m.profit(m.e), ok=r>=0;
+    $("eout").textContent=Math.round(m.e*100)+" %";
+    $("n-win").textContent=money(m.win);
+    $("n-loss").textContent=money(-m.loss);
+    $("n-100").textContent=money(r);
+    var beTxt, canBe=isFinite(m.be)&&m.be<=1;
+    beTxt=!isFinite(m.be)?"Imposible":(m.be>1?"Más de 100 %":pct(m.be*100));
+    $("n-min").textContent=beTxt;
+    var v=$("verdict"); v.className="verdict "+(ok?"ok":"no");
+    if(!canBe){
+      v.className="verdict no";
+      $("vbig").textContent="Con estos números no ganas, ni entregando todo";
+      $("vsub").textContent="Aun con 100 % de entregas, la ganancia por pedido no cubre la publicidad. Sube el precio, baja el costo o consigue un mejor flete.";
+    }else if(ok){
+      $("vbig").textContent="Con "+Math.round(m.e*100)+" % de entrega ganas "+money(r)+" por cada 100 pedidos";
+      $("vsub").textContent="Tu margen de seguridad es de "+Math.round((m.e-m.be)*100)+" puntos: si la efectividad baja de "+pct(m.be*100)+", empiezas a perder.";
+    }else{
+      $("vbig").textContent="Con "+Math.round(m.e*100)+" % de entrega pierdes "+money(-r)+" por cada 100 pedidos";
+      $("vsub").textContent="Necesitas al menos "+pct(m.be*100)+" de entregas. Te faltan "+Math.round((m.be-m.e)*100)+" puntos.";
+    }
+    chart(m,canBe);
+    $("prompt").textContent=promptText(m,canBe);
+    try{var o={};ids.forEach(function(i){o[i]=$(i).value});localStorage.setItem(KEY,JSON.stringify(o))}catch(x){}
+  }
+  function niceStep(range){var raw=range/4,mag=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/mag;return (n<1.5?1:n<3?2:n<7?5:10)*mag}
+  function chart(m,canBe){
+    var W=640,H=260,L=64,R=16,T=16,B=34,x0=0.5,x1=1.0;
+    var lo=Math.min(0,m.profit(x0),m.profit(x1)), hi=Math.max(0,m.profit(x0),m.profit(x1));
+    if(hi-lo<1){hi=lo+1000}
+    var step=niceStep(hi-lo), ymin=Math.floor(lo/step)*step, ymax=Math.ceil(hi/step)*step;
+    function X(v){return L+(v-x0)/(x1-x0)*(W-L-R)}
+    function Y(v){return T+(ymax-v)/(ymax-ymin)*(H-T-B)}
+    var s="";
+    for(var y=ymin;y<=ymax+step/2;y+=step){s+='<line class="'+(Math.abs(y)<1e-6?"zero":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(y)+'" y2="'+Y(y)+'"/><text class="tx" x="'+(L-8)+'" y="'+(Y(y)+4)+'" text-anchor="end">'+k(y)+'</text>'}
+    for(var t=50;t<=100;t+=10){s+='<text class="tx" x="'+X(t/100)+'" y="'+(H-12)+'" text-anchor="middle">'+t+' %</text>'}
+    s+='<line class="line" x1="'+X(x0)+'" y1="'+Y(m.profit(x0))+'" x2="'+X(x1)+'" y2="'+Y(m.profit(x1))+'" style="stroke-linecap:round"/>';
+    if(canBe&&m.be>=x0){
+      var bx=X(m.be), anc=bx>W-150?"end":"start", off=anc==="end"?-6:6;
+      s+='<line class="be" x1="'+bx+'" x2="'+bx+'" y1="'+T+'" y2="'+(H-B)+'"/><text class="tx b" x="'+(bx+off)+'" y="'+(T+12)+'" text-anchor="'+anc+'">Punto de equilibrio '+pct(m.be*100)+'</text>';
+    }
+    s+='<circle class="dot" cx="'+X(m.e)+'" cy="'+Y(m.profit(m.e))+'" r="6"/>';
+    $("chart").innerHTML=s;
+  }
+  function promptText(m,canBe){
+    var be=canBe?pct(m.be*100):"imposible de alcanzar con mis números actuales";
+    return "Usa el MCP de Dropi. Trae mis pedidos de los últimos 90 días con list_orders.\n"+
+    "Calcula mi efectividad = ENTREGADO / (ENTREGADO + DEVOLUCION + RECHAZADO). No cuentes los CANCELADO ni los pedidos que siguen en camino.\n"+
+    "Mi efectividad mínima para no perder plata es "+be+". Dime si estoy por encima o por debajo y por cuántos puntos.\n"+
+    "Muéstrame la efectividad por transportadora, por producto (usa get_order para ver el producto de cada pedido), por ciudad y por rango de precio (hasta 50 mil, 50 a 80 mil, más de 80 mil). Marca en rojo lo que esté por debajo de mi mínima y tenga al menos 8 pedidos cerrados.\n"+
+    "Avísame si hay pedidos cancelados que se repiten con el mismo cliente y ciudad.\n"+
+    "Para cada alerta, dime en una frase qué cambiar. No muestres nombres, teléfonos ni direcciones de compradores. No crees ni canceles pedidos.";
+  }
+  function setE(v){$("e").value=v;render()}
+  $("chips").innerHTML='<button type="button" class="chip" data-e="70">70 %</button><button type="button" class="chip" data-e="80">80 %</button><button type="button" class="chip" data-e="90">90 %</button>';
+  $("chips").addEventListener("click",function(ev){var b=ev.target.closest("button");if(b)setE(b.getAttribute("data-e"))});
+  $("bench").innerHTML=bench.map(function(r){
+    return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+pct(r[2])+' <span style="color:var(--muted);font-size:12px">('+r[3]+')</span></td><td style="color:var(--muted);font-size:12.5px">'+(r[1]<15?"Pequeña":(r[1]<40?"Media":"Mayor"))+'</td><td><button type="button" class="chip" data-e="'+Math.round(r[2])+'">Probar</button></td></tr>';
+  }).join("");
+  $("bench").addEventListener("click",function(ev){var b=ev.target.closest("button");if(b)setE(b.getAttribute("data-e"))});
+  ids.forEach(function(i){$(i).addEventListener("input",render)});
+  try{var o=JSON.parse(localStorage.getItem(KEY)||"null");if(o)ids.forEach(function(i){if(o[i]!==undefined)$(i).value=o[i]})}catch(x){}
+  $("copy").addEventListener("click",function(){
+    var el=$("prompt"),b=this;
+    function done(){b.textContent="Copiado";setTimeout(function(){b.textContent="Copiar prompt"},1800)}
+    function sel(){var r=document.createRange();r.selectNodeContents(el);var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selecciona y copia"}
+    try{navigator.clipboard.writeText(el.textContent).then(done,sel)}catch(x){sel()}
+  });
+  render();
+})();
+</script>
+</body></html>

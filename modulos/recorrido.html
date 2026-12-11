@@ -1,0 +1,263 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mi recorrido en Dropi</title>
+<meta name="claude:search" content="Informe de caso de uso para la Hackatón by Dropi. Analiza 110 pedidos reales de una cuenta de Dropi Colombia obtenidos con el MCP: efectividad de entrega, devoluciones, cancelados, transportadoras y rangos de precio. Incluye hallazgos, un prompt reutilizable y qué es real y qué es simulado. Dashboard de e-commerce contra entrega.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: una columna de lectura (máx. 880px). Primero el resumen y la tabla de periodos, luego hallazgos, transportadoras, propuesta y método. */
+:root{
+  --bg:#faf7f4; --surface:#ffffff; --fg:#241d18; --muted:#6f645b; --line:#e7dfd7;
+  --accent:#d9480f; --accent-soft:#fbe6dc;
+  --good:#2b8a3e; --bad:#c92a2a; --warn:#b7791f; --track:#efe8e1;
+  --f-head:'Space Grotesk','Helvetica Neue',Arial,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#17120f; --surface:#211a16; --fg:#f3ece6; --muted:#a99c91; --line:#362c26;
+  --accent:#ff7a2f; --accent-soft:#3a2418;
+  --good:#6fcf7f; --bad:#ff7b7b; --warn:#e8b04a; --track:#2c241f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17120f; --surface:#211a16; --fg:#f3ece6; --muted:#a99c91; --line:#362c26;
+  --accent:#ff7a2f; --accent-soft:#3a2418;
+  --good:#6fcf7f; --bad:#ff7b7b; --warn:#e8b04a; --track:#2c241f; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 56px}
+main{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--f-head);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,42px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:22px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:16px;font-weight:700}
+p{margin:0}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.lead{color:var(--muted);font-size:16px;max-width:65ch}
+.sec{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sec>p.sub{color:var(--muted);max-width:65ch}
+header{display:flex;flex-direction:column;gap:14px}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.kpi .v{font-family:var(--f-head);font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi .l{font-size:12.5px;color:var(--muted)}
+.kpi.main .v{color:var(--accent)}
+
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(92px,150px) 1fr auto;gap:12px;align-items:center}
+.bar .name{font-size:13.5px;min-width:0}
+.bar .name small{display:block;color:var(--muted);font-size:11.5px}
+.track{height:16px;background:var(--track);border-radius:3px;position:relative;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;width:var(--v);background:var(--accent);border-radius:3px}
+.fill.good{background:var(--good)} .fill.bad{background:var(--bad)} .fill.warn{background:var(--warn)}
+.bar .num{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;min-width:3.6em;text-align:right}
+.mark{position:absolute;top:0;bottom:0;left:75%;border-left:1.5px dashed var(--fg);opacity:.55}
+.legend{font-size:12.5px;color:var(--muted)}
+
+.finds{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.find{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.find .tag{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.find p{color:var(--muted);font-size:14px}
+.find p b{color:var(--fg);font-weight:600}
+.find.hero{grid-column:1/-1;border-color:var(--accent);background:var(--accent-soft)}
+.find.hero p{color:var(--fg)}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.bad{color:var(--bad);font-weight:600} td.good{color:var(--good);font-weight:600} td.warn{color:var(--warn);font-weight:600}
+.tablewrap.wrap td,.tablewrap.wrap th{white-space:normal;text-align:left;vertical-align:top}
+
+.prompt{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 16px 16px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+button{font:inherit;font-size:13px;font-weight:600;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;align-self:flex-start}
+button:focus-visible,a:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+:root[data-theme="dark"] button{color:#1a0f08}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button{color:#1a0f08}}
+
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.box{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:8px;min-width:0}
+.box ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:14px}
+.box ul b{color:var(--fg);font-weight:600}
+footer{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+@media (max-width:520px){.bar{grid-template-columns:1fr auto}.bar .track{grid-column:1/-1;grid-row:2}}
+</style></head><body>
+
+<main>
+<header>
+  <span class="eyebrow">Caso de uso · Hackatón by Dropi</span>
+  <h1>De cada 100 pedidos que cierran, 80 llegan. La mitad de los que no llegan son perfumes de feromonas.</h1>
+  <p class="lead">Analicé con el MCP de Dropi todo mi recorrido: 110 pedidos entre abril de 2025 y hoy, de mi cuenta real. Revisé el producto de cada uno de los 89 pedidos cerrados para ver dónde se pierden las entregas y qué cambiar para que lleguen más.</p>
+</header>
+
+<section class="sec" aria-label="Resumen">
+  <div class="kpis">
+    <div class="kpi main"><div class="v">79,8%</div><div class="l">Efectividad de entrega (71 de 89 cerrados)</div></div>
+    <div class="kpi"><div class="v">110</div><div class="l">Pedidos creados</div></div>
+    <div class="kpi"><div class="v">$4,93 M</div><div class="l">Valor de pedidos entregados (COP)</div></div>
+    <div class="kpi"><div class="v">$1,19 M</div><div class="l">Valor de pedidos devueltos o rechazados</div></div>
+  </div>
+  <p class="legend">Efectividad = entregados ÷ (entregados + devoluciones + rechazados). Los 21 cancelados no cuentan porque nunca salieron. Valores son el total del pedido, no la utilidad: el MCP no entrega costos ni márgenes.</p>
+</section>
+
+<section class="sec">
+  <h2>Mi efectividad por etapa</h2>
+  <p class="sub">Pasé de 67 % en mis primeros pedidos a 83 % en 2026. Los últimos 13 pedidos bajaron a 77 %, con una muestra pequeña.</p>
+  <div class="bars" id="periodos"></div>
+  <p class="legend">La línea punteada marca 75 %. Entre paréntesis, pedidos cerrados de cada etapa.</p>
+</section>
+
+<section class="sec">
+  <h2>Qué encontré</h2>
+  <div class="finds">
+    <article class="find hero">
+      <span class="tag">Hallazgo principal</span>
+      <h3>Los perfumes de feromonas explican la mitad de lo que no llegó</h3>
+      <p>Son 27 de mis 89 pedidos cerrados (30 %) y 9 de los 18 que no se entregaron. Entregan <b>67 %</b> (18 de 27), contra <b>86 %</b> del resto de productos (53 de 62). Cuatro de esas devoluciones fueron en Futura; sin ella, las feromonas llegan a <b>76 %</b> (16 de 21). Mi producto más estable fue el antihongos, con <b>91 %</b> (10 de 11).</p>
+    </article>
+    <article class="find">
+      <span class="tag">Precio</span>
+      <h3>El rango de 50 a 80 mil sigue siendo el más bajo</h3>
+      <p>Sin Futura se entregan <b>72 %</b> (31 de 43), contra <b>94 %</b> los de hasta 50 mil (16 de 17) y <b>100 %</b> los de más de 80 mil (16 de 16). Aun quitando Her Loss, el rango marca 69 % (22 de 32). Con tan pocos pedidos por producto no puedo separar bien el efecto del precio del efecto del producto.</p>
+    </article>
+    <article class="find">
+      <span class="tag">Entrega</span>
+      <h3>Recoger en oficina rindió más</h3>
+      <p>Los pedidos que el cliente recogió en la oficina de la transportadora, casi todos con Interrapidísimo, se entregaron <b>88 %</b> (22 de 25), contra 75 % a domicilio (43 de 57). Sin Futura, el domicilio sube a 80 %. Son 25 pedidos: es una señal para probar, no una regla.</p>
+    </article>
+    <article class="find">
+      <span class="tag">Transportadora</span>
+      <h3>Futura casi no entregó</h3>
+      <p>2 entregas de 6 pedidos cerrados (33 %). En Bogotá fueron 4 devoluciones en 4 pedidos cerrados. Sin Futura, mi efectividad total sube a <b>83,1 %</b>. Hoy ya no aparece en la lista de transportadoras del MCP.</p>
+    </article>
+    <article class="find">
+      <span class="tag">Cancelados</span>
+      <h3>Pasé de 19 a 2 cancelados</h3>
+      <p>En 2025 cancelé 19 de 55 pedidos, 10 de ellos en abril. Varios repetían cliente y ciudad con otra transportadora. En 2026 fueron <b>2 de 55</b>.</p>
+    </article>
+    <article class="find">
+      <span class="tag">Hoy</span>
+      <h3>Las transportadoras se parecen</h3>
+      <p>Desde diciembre de 2025 las tres rinden entre <b>82 % y 85 %</b>. Con estos volúmenes, cambiar de transportadora ya no es la palanca. Revisar el producto y confirmar el pedido sí.</p>
+    </article>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Efectividad por rango de precio</h2>
+  <p class="sub">Comparo sin Futura para que su mal resultado no distorsione el rango. En el de hasta 50 mil también quité 7 pedidos sin recaudo enviados a una misma dirección de Bucaramanga, que parecen pruebas o compras propias.</p>
+  <div class="bars" id="precio"></div>
+</section>
+
+<section class="sec">
+  <h2>Efectividad por producto</h2>
+  <p class="sub">Leí el producto de cada pedido cerrado con get_order. Los perfumes de feromonas (Her Loss, Golden Lure y un combo) suman 27 pedidos y entregan 67 %, contra 86 % del resto.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Producto</th><th>Cerrados</th><th>Entregados</th><th>Efectividad</th><th>Precio de venta</th></tr></thead>
+    <tbody>
+      <tr><td>Antihongos x2</td><td>11</td><td>10</td><td class="good">90,9 %</td><td>$48 mil</td></tr>
+      <tr><td>Khamrah Qahwa</td><td>6</td><td>6</td><td class="good">100 %</td><td>$99 a 115 mil</td></tr>
+      <tr><td>Resina dental</td><td>4</td><td>4</td><td class="good">100 %</td><td>$44 a 48 mil</td></tr>
+      <tr><td>Trapero mágico 360</td><td>5</td><td>4</td><td>80,0 %</td><td>$65 a 76 mil</td></tr>
+      <tr><td>Correctores de postura y papada</td><td>5</td><td>4</td><td>80,0 %</td><td>$13 a 70 mil</td></tr>
+      <tr><td>Her Loss azul (feromona)</td><td>17</td><td>11</td><td class="bad">64,7 %</td><td>$75 a 81 mil</td></tr>
+      <tr><td>Golden Lure (feromona)</td><td>9</td><td>6</td><td class="bad">66,7 %</td><td>$26 a 64 mil</td></tr>
+      <tr><td>Ollas de 13 piezas</td><td>6</td><td>4</td><td class="bad">66,7 %</td><td>$80 a 90 mil</td></tr>
+      <tr><td>Masajeador facial</td><td>3</td><td>2</td><td class="bad">66,7 %</td><td>$60 a 66 mil</td></tr>
+      <tr><td>Otros 19 productos</td><td>23</td><td>20</td><td class="good">87,0 %</td><td>varios</td></tr>
+    </tbody>
+  </table></div>
+  <p class="legend">Casi todos los productos tienen menos de 10 pedidos cerrados. Úsalo como señal, no como prueba.</p>
+</section>
+
+<section class="sec">
+  <h2>Transportadoras</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Transportadora</th><th>Pedidos</th><th>Entregados</th><th>Devueltos</th><th>Efectividad</th><th>Desde dic. 2025</th></tr></thead>
+    <tbody>
+      <tr><td>Interrapidísimo</td><td>33</td><td>26</td><td>3</td><td class="good">89,7 %</td><td>84,6 %</td></tr>
+      <tr><td>Envía</td><td>35</td><td>22</td><td>5</td><td>81,5 %</td><td>82,4 %</td></tr>
+      <tr><td>Veloces</td><td>28</td><td>21</td><td>6</td><td>77,8 %</td><td>82,6 %</td></tr>
+      <tr><td>Futura</td><td>14</td><td>2</td><td>4</td><td class="bad">33,3 %</td><td>sin pedidos</td></tr>
+    </tbody>
+  </table></div>
+  <p class="legend">Devueltos suma devoluciones y rechazados. Los cancelados no entran en la efectividad.</p>
+</section>
+
+<section class="sec">
+  <h2>Qué tan firme es cada hallazgo</h2>
+  <p class="sub">La confianza sale del tamaño de la muestra y de si el resultado cambia al quitar casos dudosos. No es una prueba estadística.</p>
+  <div class="tablewrap wrap"><table style="min-width:600px">
+    <thead><tr><th>Hallazgo</th><th>Evidencia</th><th>Confianza</th></tr></thead>
+    <tbody>
+      <tr><td>Mi efectividad general</td><td>79,8 % (71 de 89). Sin los 7 pedidos de la dirección repetida de Bucaramanga: 79,3 % (65 de 82).</td><td class="good">Alta</td></tr>
+      <tr><td>Bajé los cancelados</td><td>19 de 55 pedidos en 2025 y 2 de 55 en 2026. Son conteos completos de mi cuenta.</td><td class="good">Alta</td></tr>
+      <tr><td>Futura casi no entregó</td><td>2 de 6 cerrados, con 4 devoluciones seguidas en Bogotá.</td><td class="warn">Media</td></tr>
+      <tr><td>Las feromonas rinden menos</td><td>67 % contra 86 % del resto. Sin Futura, 76 %. Sin la dirección repetida, 65 % (17 de 26).</td><td class="warn">Media</td></tr>
+      <tr><td>El rango de 50 a 80 mil rinde menos</td><td>72 % sin Futura y 69 % sin Futura ni Her Loss, pero mezcla productos distintos.</td><td class="bad">Baja a media</td></tr>
+      <tr><td>Recoger en oficina rinde más</td><td>88 % (22 de 25) contra 80 % a domicilio sin Futura (41 de 51). Casi todo es Interrapidísimo en municipios pequeños.</td><td class="bad">Baja</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec">
+  <h2>La propuesta: un copiloto de entregas</h2>
+  <p class="sub">Cada lunes le pido a Claude que revise mis últimos 90 días con el MCP y me avise dónde se está cayendo la entrega, antes de seguir mandando pedidos al mismo lugar. Este es el prompt que uso:</p>
+  <div class="prompt" id="prompt">Usa el MCP de Dropi. Trae mis pedidos de los últimos 90 días con list_orders.
+Calcula la efectividad = ENTREGADO / (ENTREGADO + DEVOLUCION + RECHAZADO) por transportadora, por producto (usa get_order para ver el producto de cada pedido), por ciudad y por rango de precio (hasta 50 mil, 50 a 80 mil, más de 80 mil). No cuentes los CANCELADO.
+Marca en rojo todo segmento con menos de 75 % y al menos 8 pedidos cerrados.
+Para cada alerta, dime en una frase qué cambiar (por ejemplo, confirmar el pedido con el cliente antes de despachar).
+No muestres nombres, teléfonos ni direcciones de compradores. No crees pedidos.</div>
+  <button type="button" id="copy">Copiar prompt</button>
+  <div class="split">
+    <div class="box"><h3>Regla que propongo</h3>
+      <ul><li>Perfumes de feromonas, ollas y cualquier pedido de <b>50 a 80 mil</b> contra entrega: confirmar con el cliente por WhatsApp antes de despachar.</li>
+      <li>Transportadora con menos de 50 % en 5 pedidos cerrados: pausarla y avisarme.</li>
+      <li>Antes de recrear un pedido con otra transportadora, revisar si ya existe uno igual.</li>
+      <li>Probar ofrecer recoger en oficina a clientes de municipios pequeños y medir si sube la entrega.</li></ul></div>
+    <div class="box"><h3>Escenario, no medido</h3>
+      <p style="color:var(--muted);font-size:14px">Si el rango de 50 a 80 mil subiera de 72 % a 85 %, serían unas <b style="color:var(--fg)">5 o 6 entregas más</b> sobre los 43 pedidos cerrados que tuve. Es una cuenta simple, no un resultado.</p></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Qué es real y qué es simulado</h2>
+  <div class="split">
+    <div class="box"><h3>Real</h3>
+      <ul><li>Los 110 pedidos y sus estados salen de <b>mi cuenta</b>, leídos con el MCP de Dropi (list_orders, get_order, list_carriers).</li>
+      <li>Todas las cifras de esta página se calcularon sobre esos datos.</li>
+      <li>No se creó, modificó ni canceló ningún pedido.</li></ul></div>
+    <div class="box"><h3>Simulado o pendiente</h3>
+      <ul><li>La regla de confirmación y el escenario de mejora son propuestas, no se han aplicado.</li>
+      <li>Revisé el producto de los 89 pedidos cerrados, pero no el de los 21 cancelados.</li>
+      <li>Muestra pequeña en productos, rangos y etapas: úsese como señal, no como prueba.</li>
+      <li>Dejé en las cifras generales 7 pedidos sin recaudo a una misma dirección de Bucaramanga, que parecen pruebas o compras propias. Muestro cómo cambia el resultado sin ellos.</li></ul></div>
+  </div>
+</section>
+
+<footer>Sin nombres, teléfonos ni direcciones de compradores. Datos de la cuenta del autor hasta el 9 de diciembre de 2026.</footer>
+</main>
+
+<script>
+var periodos=[
+  ["Abr–May 2025",66.7,9],["Jun–Jul 2025",68.4,19],["Ago–Dic 2025",100,8],
+  ["Ene–Mar 2026",87.5,16],["Abr–Jun 2026",83.3,24],["Jul–Dic 2026",76.9,13]];
+var precio=[
+  ["Hasta 50 mil",94.1,"16 de 17"],["50 a 80 mil",72.1,"31 de 43"],["Más de 80 mil",100,"16 de 16"]];
+function cls(p){return p>=85?"good":(p>=75?"":"bad")}
+function fmt(p){return p.toFixed(1).replace(".",",")+" %"}
+function row(name,sub,p,mark){
+  return '<div class="bar"><div class="name">'+name+'<small>'+sub+'</small></div>'+
+    '<div class="track" role="img" aria-label="'+name+': '+fmt(p)+'"><div class="fill '+cls(p)+'" style="--v:'+p+'%"></div>'+(mark?'<div class="mark"></div>':'')+'</div>'+
+    '<div class="num">'+fmt(p)+'</div></div>';
+}
+document.getElementById("periodos").innerHTML=periodos.map(function(r){return row(r[0],"("+r[2]+" cerrados)",r[1],true)}).join("");
+document.getElementById("precio").innerHTML=precio.map(function(r){return row(r[0],r[2],r[1],true)}).join("");
+document.getElementById("copy").addEventListener("click",function(){
+  var el=document.getElementById("prompt"),b=this;
+  function done(){b.textContent="Copiado";setTimeout(function(){b.textContent="Copiar prompt"},1800)}
+  try{navigator.clipboard.writeText(el.textContent).then(done,function(){sel()})}catch(e){sel()}
+  function sel(){var r=document.createRange();r.selectNodeContents(el);var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selecciona y copia";}
+});
+</script>
+</body></html>
