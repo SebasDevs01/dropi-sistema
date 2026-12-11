@@ -252,18 +252,18 @@ footer{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padd
     var row=el("div","br"),tr=el("div","t"),i=el("i"),v=e.v;
     row.appendChild(el("span","",label));
     i.style.width=(v===null?0:v)+"%";
-    i.style.background="var(--"+(v===null?"muted":v>=minPct?"good":"bad")+")";
+    i.style.background="var(--"+(v===null||e.t<10?"muted":v>=minPct?"good":"bad")+")";
     tr.appendChild(i);
     if(minPct<=100){var u=el("u");u.style.left=minPct+"%";tr.appendChild(u)}
     row.appendChild(tr);
-    row.appendChild(el("small","",v===null?"sin datos":pct(v)+" · "+e.e+" de "+e.t));
+    row.appendChild(el("small","",v===null?"sin datos":pct(v)+" · "+e.e+" de "+e.t+(e.t<10?" · pocos pedidos":"")));
     parent.appendChild(row)}
   function renderEff(orders){
     var P=n("P"),C=n("C"),F=n("F"),D=n("D"),A=n("A"),den=P-C+D,minE=den>0?(F+D+A)/den*100:101;
     var all=eff(orders),canc=orders.filter(function(o){return o.status==="CANCELADO"}).length;
     var k=$("kpis");clear(k);
     function kp(cls,big,small){var d=el("div","kpi "+cls);d.appendChild(el("b","",big));d.appendChild(el("span","",small));k.appendChild(d)}
-    kp(all.v===null?"":(all.v>=minE?"g":"r"),all.v===null?"–":pct(all.v),"efectividad en 90 días");
+    kp(all.v===null||all.t<10?"":(all.v>=minE?"g":"r"),all.v===null?"–":pct(all.v),"efectividad en 90 días");
     kp("",String(all.t),"pedidos cerrados");
     kp("g",String(all.e),"entregados");
     kp(all.b?"r":"",String(all.b),"devueltos o rechazados");
@@ -275,7 +275,7 @@ footer{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padd
     if(!bc.firstChild)bc.appendChild(el("p","sub","Sin pedidos cerrados en el período."));
     var bands=[["Hasta $50.000",0,50000],["$50.000 a $80.000",50000,80000],["Más de $80.000",80000,1e12]],bb=$("byband");clear(bb);
     bands.forEach(function(b){var rs=orders.filter(function(o){var t=+o.total||0;return t>b[1]&&t<=b[2]||(b[1]===0&&t<=b[2])});barRow(bb,b[0],eff(rs),minE)});
-    $("note1").textContent="La línea punteada es tu efectividad mínima con los números de arriba. Con menos de 10 pedidos cerrados, un grupo no dice mucho."}
+    $("note1").textContent="La línea punteada es tu efectividad mínima con los números de arriba. Un grupo con menos de 10 pedidos cerrados se ve en gris porque un solo pedido cambia mucho el porcentaje."+(all.t<10?" En estos 90 días solo hay "+all.t+" pedidos cerrados: no saques conclusiones todavía.":"")}
 
   /* Bloque 2: stock */
   function mainWord(name){
